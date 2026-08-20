@@ -18,12 +18,16 @@ Deterministic: the only random draws are seeded by amr_model.SEED.
 
 from __future__ import annotations
 
+import datetime
 import json
 import os
 import pickle
 import re
 import sys
 import warnings
+
+import matplotlib
+import scipy
 
 # Matplotlib stamps a creation date into every PDF it writes.  Pinning
 # SOURCE_DATE_EPOCH before the import makes the figure files bit-identical from
@@ -1318,7 +1322,8 @@ def export(p: Params) -> None:
             body = fh.read()
     except OSError:
         return
-    for extra in (os.path.join(RESDIR, "table_results.tex"),
+    for extra in (os.path.join(ROOT, "supplementary.tex"),
+                  os.path.join(RESDIR, "table_results.tex"),
                   os.path.join(RESDIR, "table_parameters.tex")):
         if os.path.exists(extra):
             with open(extra) as fh:
@@ -1819,7 +1824,45 @@ def record_ext(p: Params, ext: dict, scen: dict) -> None:
     rec("costateErr", sci(ext["order"]["errs"][-1] / scale))
 
 
-CACHE = os.path.join(RESDIR, "state.pkl")
+CACHE = os.path.join(RESDIR, "state")
+OLD_CACHE = os.path.join(RESDIR, "state.pkl")
+VERSION = "1.0.0"
+ARTIFACTS = [
+    "figures/fig_network.pdf",
+    "figures/fig_scenarios.pdf",
+    "figures/fig_controls.pdf",
+    "figures/fig_threshold.pdf",
+    "figures/fig_validation.pdf",
+    "figures/fig_robust.pdf",
+    "figures/fig_endemic.pdf",
+    "figures/fig_model.pdf",
+    "results/auto_values.tex",
+    "results/summary.json",
+    "results/table_parameters.tex",
+    "results/table_results.tex",
+    "results/manifest.json",
+    "results/state/metadata.json",
+    "results/state/arrays.npz",
+]
+
+
+def write_manifest() -> None:
+    """Record reproducibility metadata for the current run."""
+    manifest = {
+        "version": VERSION,
+        "seed": am.SEED,
+        "source_date_epoch": os.environ.get("SOURCE_DATE_EPOCH"),
+        "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        "python_version": sys.version,
+        "packages": {
+            "numpy": np.__version__,
+            "scipy": scipy.__version__,
+            "matplotlib": matplotlib.__version__,
+        },
+        "artifacts": sorted(ARTIFACTS),
+    }
+    with open(os.path.join(RESDIR, "manifest.json"), "w", encoding="utf-8") as fh:
+        json.dump(manifest, fh, indent=2, sort_keys=True)
 
 
 def main() -> None:
@@ -1828,9 +1871,22 @@ def main() -> None:
 
     # `--figs` redraws the figures and re-exports the numbers from the cached
     # state of the previous full run, without recomputing anything.
-    if "--figs" in sys.argv and os.path.exists(CACHE):
-        with open(CACHE, "rb") as fh:
-            p, diag, scen, val, ext, values = pickle.load(fh)
+    if "--figs" in sys.argv and (os.path.isdir(CACHE) or os.path.exists(OLD_CACHE)):
+        loaded_from_pickle = False
+        if os.path.isdir(CACHE):
+            state = am.load_state(CACHE)
+        else:
+            warnings.warn(
+                f"{OLD_CACHE} is deprecated; loading from legacy pickle "
+                "and migrating to the open cache.",
+                DeprecationWarning, stacklevel=2)
+            with open(OLD_CACHE, "rb") as fh:
+                p, diag, scen, val, ext, values = pickle.load(fh)
+            state = dict(p=p, diag=diag, scen=scen, val=val, ext=ext, values=values)
+            loaded_from_pickle = True
+        p, diag, scen, val, ext, values = (
+            state["p"], state["diag"], state["scen"],
+            state["val"], state["ext"], state["values"])
         # the cached macro set is inherited wholesale, so a macro that has been
         # renamed since the last full run would survive here under its old name
         # with its old value; the orphan check at the end of export() is what
@@ -1855,10 +1911,10 @@ def main() -> None:
                   f"re-emitted by live code; check they are still computed by a "
                   f"full run ({', '.join(unemitted[:6])}"
                   f"{', ...' if len(unemitted) > 6 else ''})")
-        if set(ext) != keys:                       # a new block was computed
-            with open(CACHE, "wb") as fh:
-                pickle.dump((p, diag, scen, val, ext, values), fh)
-        print("[cached] redrawing figures from results/state.pkl")
+        if loaded_from_pickle or set(ext) != keys:
+            am.save_state(CACHE, dict(p=p, diag=diag, scen=scen, val=val,
+                                      ext=ext, values=values))
+        print("[cached] redrawing figures from results/state")
         fig_network(p, diag)
         fig_scenarios(p, scen)
         fig_controls(p, scen)
@@ -1870,6 +1926,7 @@ def main() -> None:
         export(p)
         parameter_table(p)
         results_table(scen)
+        write_manifest()
         print(f"      {len(VALUES)} macros written to results/auto_values.tex")
         return
 
@@ -1919,8 +1976,8 @@ def main() -> None:
           f"costate order {VALUES['costateOrder']}")
 
     # cache before drawing: a plotting bug must not cost the computation
-    with open(CACHE, "wb") as fh:
-        pickle.dump((p, diag, scen, val, ext, dict(VALUES)), fh)
+    am.save_state(CACHE, dict(p=p, diag=diag, scen=scen, val=val,
+                              ext=ext, values=dict(VALUES)))
 
     print("[4/5] drawing figures")
     fig_network(p, diag)
@@ -1936,8 +1993,9 @@ def main() -> None:
     export(p)
     parameter_table(p)
     results_table(scen)
-    with open(CACHE, "wb") as fh:
-        pickle.dump((p, diag, scen, val, ext, dict(VALUES)), fh)
+    am.save_state(CACHE, dict(p=p, diag=diag, scen=scen, val=val,
+                              ext=ext, values=dict(VALUES)))
+    write_manifest()
     print(f"      {len(VALUES)} macros written to results/auto_values.tex")
 
 

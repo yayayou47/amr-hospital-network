@@ -35,9 +35,10 @@ Authors: Y. Youssouf Yaya, M. Sy
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-
+import json
+import os
 import warnings
+from dataclasses import asdict, dataclass, field
 
 import numpy as np
 
@@ -811,3 +812,79 @@ def endemic_state(p: Params, T: float = 4000.0, dt: float = 0.25) -> np.ndarray:
     z = np.zeros((m + 1, p.n))
     _, X = simulate(p, initial_state(p, 0, 2.0), z, z, dt)
     return X[-1]
+
+
+# ----------------------------------------------------------------------
+# Open, self-describing state cache (JSON + compressed NumPy arrays)
+# ----------------------------------------------------------------------
+def _to_jsonable(obj: object, arrays: dict[str, np.ndarray]) -> object:
+    """Recursively convert a nested structure into JSON-serializable objects.
+
+    ``np.ndarray`` instances are moved into ``arrays`` and replaced by a marker
+    dictionary. ``Params`` instances are converted to tagged dictionaries so
+    they can be reconstructed losslessly. NumPy scalar types are reduced to
+    plain Python scalars.
+    """
+    if isinstance(obj, np.ndarray):
+        key = f"arr_{len(arrays)}"
+        arrays[key] = obj
+        return {"__ndarray__": key}
+    if isinstance(obj, Params):
+        return {"__params__": True,
+                **{k: _to_jsonable(v, arrays) for k, v in asdict(obj).items()}}
+    if isinstance(obj, dict):
+        return {k: _to_jsonable(v, arrays) for k, v in obj.items()}
+    if isinstance(obj, tuple):
+        return {"__tuple__": [_to_jsonable(x, arrays) for x in obj]}
+    if isinstance(obj, list):
+        return [_to_jsonable(x, arrays) for x in obj]
+    if isinstance(obj, np.generic):
+        return obj.item()
+    return obj
+
+
+def _from_jsonable(obj: object, arrays: dict[str, np.ndarray]) -> object:
+    """Inverse of ``_to_jsonable``; reconstructs arrays, Params and tuples."""
+    if isinstance(obj, dict):
+        if "__ndarray__" in obj:
+            return arrays[obj["__ndarray__"]]
+        if "__params__" in obj:
+            kwargs = {k: _from_jsonable(v, arrays)
+                      for k, v in obj.items() if k != "__params__"}
+            return Params(**kwargs)
+        if "__tuple__" in obj:
+            return tuple(_from_jsonable(x, arrays) for x in obj["__tuple__"])
+        return {k: _from_jsonable(v, arrays) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_from_jsonable(x, arrays) for x in obj]
+    return obj
+
+
+def save_state(path: str, state: object) -> None:
+    """Save an arbitrary nested state as ``metadata.json`` + ``arrays.npz``.
+
+    The directory ``path`` is created if it does not exist. All NumPy arrays
+    are stored in a single compressed ``.npz`` archive; the JSON metadata
+    describes the structure and references arrays by key. The format is open,
+    text-readable, and does not depend on pickle.
+    """
+    os.makedirs(path, exist_ok=True)
+    arrays: dict[str, np.ndarray] = {}
+    metadata = _to_jsonable(state, arrays)
+    meta_path = os.path.join(path, "metadata.json")
+    with open(meta_path, "w", encoding="utf-8") as fh:
+        json.dump(metadata, fh, indent=2, sort_keys=True)
+    np.savez_compressed(os.path.join(path, "arrays.npz"), **arrays)
+
+
+def load_state(path: str) -> object:
+    """Load a state previously written by ``save_state``.
+
+    The returned object has the same structure as the original, including
+    ``Params`` instances and NumPy arrays.
+    """
+    with open(os.path.join(path, "metadata.json"), "r", encoding="utf-8") as fh:
+        metadata = json.load(fh)
+    with np.load(os.path.join(path, "arrays.npz")) as data:
+        arrays = {k: data[k] for k in data.files}
+    return _from_jsonable(metadata, arrays)

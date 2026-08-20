@@ -1,0 +1,6 @@
+# Python dependencies for the AMR hospital-network reproduction package.
+# Tested with Python 3.10+.
+
+numpy>=1.24
+scipy>=1.10
+matplotlib>=3.7

@@ -1,16 +1,17 @@
 # Article 2 — AMR in a hospital transfer network (target: *BIOMATH*)
 
 **Antibiotic Stewardship and Infection Control in a Hospital Transfer Network:
-Threshold Analysis and Optimal Allocation** — Y. Youssouf Yaya, M. Sy.
+Threshold Analysis and Optimal Allocation** — Y. Youssouf Yaya.
 
 ## Contenu du dossier
 
 | Fichier | Rôle |
 |---|---|
-| `manuscript.tex` | Manuscrit (anglais), **au gabarit BIOMATH** (IEEEtran, 11 pt, deux colonnes), **calé à 12 pages**. `latexmk -pdf` ; biblatex + biber, style `ieee`. |
-| `supplementary.tex` | **Matériel supplémentaire** (16 p.) : preuves de routine, modèle à un service, validation, schéma stochastique, sensibilité et robustesse, centralité, positionnement bibliographique, notation, paramètres et sept des huit figures. Lié au manuscrit par `xr-hyper` dans les deux sens. |
+| `manuscript.tex` | Manuscrit (anglais), **au gabarit BIOMATH** (IEEEtran, 11 pt, deux colonnes), **14 pages**. `latexmk -pdf` ; biblatex + biber, style `ieee`. |
+| `supplementary.tex` | **Matériel supplémentaire** : preuves de routine, modèle à un service, validation, schéma stochastique, sensibilité et robustesse, centralité, positionnement bibliographique, notation, paramètres et figures complémentaires. Lié au manuscrit par `xr-hyper` dans les deux sens. |
 | `IEEEtran.cls` | Classe imposée par la revue, copiée à la racine pour la compilation. |
-| `template/` | Fichiers d'origine téléchargés depuis le site de la revue (`IEEEtran.cls`, `Bare_BIOMATH.tex`). |
+| `template/` | Gabarit d'origine de la revue (`Bare_BIOMATH.tex`). La classe `IEEEtran.cls` n'y est plus dupliquée : celle de la racine sert à la compilation. |
+| `requirements.txt` | Dépendances Python, versions minimales testées. |
 | `references.bib` | Bibliographie. |
 | `code/amr_model.py` | Bibliothèque : réseau, EDO, DFE, matrice de nouvelle génération, adjoint, balayage avant–arrière, centralités. |
 | `code/run_all.py` | Pilote : scénarios, validations, figures, export des chiffres. |
@@ -21,7 +22,8 @@ Threshold Analysis and Optimal Allocation** — Y. Youssouf Yaya, M. Sy.
 | `figures/*.pdf` | Figures vectorielles incluses dans le manuscrit. |
 | `results/auto_values.tex` | **Toutes** les valeurs numériques citées dans le texte, sous forme de macros `\v...`. |
 | `results/table_parameters.tex`, `results/table_results.tex` | Tables générées. |
-| `results/summary.json`, `results/state.pkl` | Mêmes valeurs en JSON ; état complet mis en cache. |
+| `results/summary.json`, `results/manifest.json` | Mêmes valeurs en JSON ; métadonnées de reproductibilité. |
+| `results/state/` | Cache ouvert de l'état complet (`metadata.json` + `arrays.npz`). |
 | `proposition_article_biomath.md` | Note de cadrage initiale (historique). |
 
 ## Reproduire
@@ -29,9 +31,10 @@ Threshold Analysis and Optimal Allocation** — Y. Youssouf Yaya, M. Sy.
 ```bash
 cd code && python3 run_all.py        # ~35 min : tout recalculer
 python3 run_all.py --figs            # redessiner les figures depuis le cache
-cd .. && latexmk -pdf supplementary.tex   # d'abord : le manuscrit lit ses numéros
-latexmk -pdf manuscript.tex
-latexmk -pdf supplementary.tex            # une seconde passe résout les renvois croisés
+cd .. && latexmk -pdf manuscript.tex
+latexmk -pdf supplementary.tex       # deux passes pour résoudre les renvois croisés
+latexmk -pdf supplementary.tex
+latexmk -pdf manuscript.tex          # une dernière passe stabilise les renvois
 ```
 
 Les deux documents se citent mutuellement par `xr-hyper` : le manuscrit renvoie
@@ -43,9 +46,14 @@ Dépendances : NumPy, SciPy, Matplotlib. Toutes les graines aléatoires sont
 fixées (`amr_model.SEED`), ainsi que `SOURCE_DATE_EPOCH` : deux exécutions
 donnent les mêmes chiffres **et** des PDF de figures identiques octet à octet.
 
+Le cache d'état (`results/state/`) est au format ouvert JSON + NumPy compressé
+(`.npz`), pas au pickle. Le fichier `results/manifest.json` est régénéré à
+chaque exécution et liste les versions des dépendances, la graine et les
+artefacts produits.
+
 **Règle du projet — normalisation.** Aucune grandeur brute ne va dans une figure
-ou une table (cf. `CLAUDE.md` §4.5). Les dénominateurs sont définis une seule
-fois, dans `code/run_all.py` : `patient_days()`, `per_1000_pd()`, `pct_beds()`.
+ou une table. Les dénominateurs sont définis une seule fois, dans
+`code/run_all.py` : `patient_days()`, `per_1000_pd()`, `pct_beds()`.
 Charges cumulées **par 1000 journées-patients à risque** (dénominateur de la
 surveillance des infections associées aux soins et de la déclaration d'usage
 antibiotique) ; effectifs instantanés en **% des lits occupés** (prévalence
@@ -176,7 +184,7 @@ de ce que promet la comparaison en champ moyen. Le balayage en taille, désormai
 à trois tailles jusqu'à 8288 lits, donne un écart au modèle déterministe qui
 tombe de 33 ± 3 % à 1 ± 1 %.
 
-État : manuscrit **13 pages** + supplément **16 pages**, `EXIT=0` pour les deux,
+État : manuscrit **14 pages** + supplément **16 pages**, `EXIT=0` pour les deux,
 0 référence non résolue, 0 `Overfull`, 0 avertissement. Bibliographie
 **61 entrées**, toutes vérifiées par DOI, dont 25 citées dans le manuscrit et le
 reste dans le supplément, **chacune avec son DOI en fin d'entrée** comme la revue
@@ -194,7 +202,7 @@ le manuscrit :
   séparé ; le basculer en annexes du même fichier est une décision à prendre.
 - **Le DOI de chaque référence qui en a un est obligatoire, sur une ligne à part
   en fin d'entrée.** Nous l'avions désactivé pour gagner de la place : rétabli,
-  au prix d'une page. C'est ce qui explique le passage de 12 à 13 pages.
+  au prix d'une page.
 - **Style bibliographique libre** pourvu qu'il soit cohérent — `ieee` convient.
 - **Première soumission : un PDF seulement.** Les sources (figures, tables,
   bibliographie) sont demandées à l'acceptation, en **un seul fichier zip**.
@@ -206,7 +214,25 @@ le manuscrit :
 - Contrôle anti-plagiat Turnitin iThenticate ; licence CC BY 4.0, droits
   conservés par les auteurs ; pas de frais de publication.
 
-## Mise au format 12 pages
+## Format du manuscrit et cache ouvert
+
+Le manuscrit est revenu à deux documents, corps et matériel supplémentaire liés
+par `xr-hyper`. Le supplément renumérote ses sections, figures, tables et
+équations en `S1`, `S2`… : sans cela les deux documents numérotent leurs
+sections `I`, `II`, `III` et « Section~II » désigne deux choses différentes.
+Chaque énoncé du corps sans preuve porte un renvoi
+« *Proof:* Supplementary Material, Section~S… ».
+
+Le cache n'est plus un `pickle` mais un format ouvert, `results/state/` =
+`metadata.json` + `arrays.npz`, doublé d'un `results/manifest.json` qui
+enregistre la graine, `SOURCE_DATE_EPOCH`, la version de Python, celles de
+NumPy, SciPy et Matplotlib, et la liste des artefacts produits. Un lecteur peut
+donc inspecter l'état sans exécuter de code — un `pickle` s'exécute à
+l'ouverture — et vérifier dans quel environnement les chiffres ont été obtenus.
+L'ancien `state.pkl` est encore lu s'il traîne, avec un avertissement de
+dépréciation, puis migré.
+
+## Historique : mise au format 12 pages
 
 Le manuscrit est passé de 28 à 12 pages sans perdre un seul énoncé : les
 quatorze théorèmes, propositions, lemmes et corollaires sont tous encore là, et
@@ -267,11 +293,8 @@ nombre saisi à la main » tient donc dans les deux documents.
    Prévoir 3 à 6 rapporteurs suggérés dans les commentaires à l'éditeur.
    Délai moyen soumission → publication : 20 semaines ; taux d'acceptation
    23 % (2025).
-5. Compléter le paquet (cf. `CLAUDE.md` §6) : déclarations (CRediT, conflits,
-   financement, données, usage de l'IA) — **faites** — et **dépôt du code
-   (GitHub + Zenodo), qui reste le seul point bloquant**. En attendant, les
-   sections Reproductibilité et Disponibilité des données ne prétendent plus que
-   le code *est* déposé : elles annoncent une mise à disposition sur demande
-   pendant l'évaluation et un dépôt archivé à l'acceptation. C'est l'item que le
-   rapporteur de positionnement juge le plus susceptible de faire renvoyer
-   l'article par le secrétariat de rédaction avant même la relecture.
+5. Compléter le paquet : déclarations (CRediT, conflits, financement, données,
+   usage de l'IA) — **faites** — et **dépôt du code (GitHub + Zenodo), qui reste
+   le seul point bloquant**. En attendant, les sections Reproducibility et
+   Disponibilité des données indiquent l'URL GitHub de développement et annoncent
+   un dépôt archivé à l'acceptation.

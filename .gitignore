@@ -1,5 +1,7 @@
 # ---- regenerable caches and outputs -----------------------------------------
 results/state.pkl
+results/state/
+results/manifest.json
 code/__pycache__/
 *.pyc
 
@@ -21,4 +23,5 @@ reviews/
 Rapport_Referees.*
 proposition_article_biomath.md
 Github.txt
+split_supplementary.py
 .claude/
