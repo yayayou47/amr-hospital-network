@@ -1,0 +1,28 @@
+{
+  "title": "Antibiotic stewardship and infection control in a hospital transfer network: analysis code",
+  "upload_type": "software",
+  "license": "MIT",
+  "creators": [
+    {
+      "name": "Youssouf Yaya, Yaya",
+      "affiliation": "Ecole Normale Superieure de N'Djamena, Tchad",
+      "orcid": "0000-0003-0781-4923"
+    }
+  ],
+  "keywords": [
+    "antimicrobial resistance",
+    "healthcare-associated infections",
+    "metapopulation model",
+    "basic reproduction number",
+    "optimal control",
+    "global stability"
+  ],
+  "description": "Reference implementation of the metapopulation model of antimicrobial resistance spread in a hospital transfer network. Contains the ward network construction, the disease-free equilibrium and next-generation reproduction number, the forward-backward sweep for the two-control optimal allocation problem, a tau-leaping stochastic counterpart, the validation suite, and the scripts that regenerate every figure and every number quoted in the accompanying article.",
+  "related_identifiers": [
+    {
+      "identifier": "https://github.com/yayayou47/amr-hospital-network",
+      "relation": "isSupplementTo",
+      "scheme": "url"
+    }
+  ]
+}

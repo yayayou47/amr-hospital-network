@@ -1,0 +1,2220 @@
+\documentclass[11pt,a4paper,conference]{IEEEtran}
+
+% ============================================================
+% BIOMATH template (modified IEEEtran style).
+% IEEEtran.cls is bundled in template/ ; copy it beside this file
+% or install it, then compile with:  latexmk -pdf manuscript.tex
+% ============================================================
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsfonts,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage[backend=biber,style=ieee,sorting=none,doi=true,url=false,abbreviate=true,dateabbrev=true,
+            isbn=false,giveninits=true,maxbibnames=6,minbibnames=3]{biblatex}
+\usepackage{hyperref}
+\hypersetup{hypertexnames=false,colorlinks=true,linkcolor=blue!50!black,
+            citecolor=blue!50!black,urlcolor=blue!50!black}
+
+% ============================================================
+% Theorem environments
+% ============================================================
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{assumption}[theorem]{Assumption}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\numberwithin{equation}{section}
+
+% ============================================================
+% Numbers produced by code/run_all.py
+% ============================================================
+\input{results/auto_values}
+
+\newcommand{\Rz}{\mathcal{R}_0}
+\newcommand{\Nb}{\bar N}
+
+% BIOMATH requires the DOI of every reference that has one, set on a line of
+% its own at the end of the entry.
+\DeclareFieldFormat{doi}{\newline\mkbibacro{DOI}\addcolon\space
+  \ifhyperref{\href{https://doi.org/#1}{\nolinkurl{#1}}}{\nolinkurl{#1}}}
+\addbibresource{references.bib}
+
+% ============================================================
+% Title and authors
+% ============================================================
+\title{Antibiotic Stewardship and Infection Control in a Hospital Transfer
+Network: Threshold Analysis and Optimal Allocation}
+
+\author{\IEEEauthorblockN{Yaya Youssouf Yaya}
+\IEEEauthorblockA{D\'{e}partement de Math\'{e}matiques\\
+\'{E}cole Normale Sup\'{e}rieure de N'Djam\'{e}na\\
+BP~206, N'Djam\'{e}na, Tchad\\
+Email: yy.y@zig.univ.sn}}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Resistant pathogens persist in hospitals because two mechanisms reinforce each
+other: antibiotic exposure raises a patient's risk of acquiring a resistant
+organism, and patient transfers carry those organisms between wards whose
+prescribing habits and lengths of stay differ widely. Models of hospital
+epidemiology usually treat one mechanism or the other. We analyze a
+metapopulation model in which both are present, each ward distinguishing
+susceptible, antibiotic-exposed, colonized and infected patients, and wards
+being coupled by a flow-balanced transfer graph that keeps occupancy constant.
+The antibiotic-exposed class is not a source of colonization but a class of
+amplified susceptibility, which restores a genuine disease-free state and makes a
+threshold analysis possible. We prove that the disease-free equilibrium is unique
+and positive, obtain the basic reproduction number as the spectral radius of an
+explicit next-generation matrix whose transition blocks are M-matrices, and prove
+that the infected classes vanish exponentially, from every admissible initial
+condition, whenever the reproduction number evaluated at the weakest effort
+applied is below one. What makes this more than routine is that the structural
+sublinearity condition on which the standard global-stability arguments rest
+fails here, because antibiotic exposure lets the effective susceptible pool
+exceed its disease-free value; we recover the conclusion through a comparison
+argument showing that the excess decays exponentially whatever the initial
+exposure. Above one the system is uniformly persistent and admits an endemic
+equilibrium, unique and reached through a supercritical branch for a single ward,
+so that no backward bifurcation obstructs control. We then allocate antibiotic
+stewardship and infection control by minimizing a cost functional over the
+network; Pontryagin's maximum principle yields controls driven by costates that
+propagate along the reversed transfer graph, so that effort is drawn towards
+wards where value accumulated downstream meets pressure present now. On a
+twenty-ward synthetic hospital whose basic reproduction number is \vRzero,
+infection control alone crosses the threshold, reaching \vRzeroHygiene, whereas
+stewardship alone cannot: it is bounded below by the reproduction number the same
+hospital would have with nobody on antibiotics, here \vRzeroFloor. At equal
+budget the dynamic optimum avoids \vgainOptVsUnif{} per cent of the infected
+burden of a uniform policy and \vgainOptVsRisk{} per cent of that of a static
+risk-ranked one, and a stochastic counterpart qualifies the ordering: the optimum
+beats all three static rules in the paired comparison, but its margin over the
+best of them, \vstoCiPctLoRisk{} to \vstoCiPctHiRisk{} per cent of the burden it
+leaves, is smaller than the deterministic model predicts. Every reported number
+is produced by the accompanying code.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Antimicrobial resistance; healthcare-associated infections; metapopulation
+model; hospital transfer network; basic reproduction number; global stability;
+optimal control.
+\end{IEEEkeywords}
+
+\noindent\emph{2020 Mathematics Subject Classification:} 34D23, 37N25, 49N90,
+92D30, 93C15.
+
+
+%=====================================================================
+\section{Introduction}\label{sec:intro}
+%=====================================================================
+
+Antimicrobial resistance is among the most pressing threats to global public
+health, with more than a million deaths per year attributed directly to
+resistant bacterial infections~\cite{murray2022}. Hospitals
+concentrate the problem: they gather susceptible individuals, expose a large
+fraction of them to antibiotics, and move them between units according to
+clinical need. Each feature has its own modelling tradition. Compartmental models
+of nosocomial transmission describe colonization within a well-mixed
+unit~\cite{austin1999,cooper1999}, but a hospital is not well mixed;
+transfer-network studies represent wards or hospitals as nodes and patient
+movements as weighted edges and show that referral topology governs where a
+pathogen establishes itself and how fast it
+spreads~\cite{donker2012,olufadewa2026}, but keep the within-node epidemiology
+deliberately simple; and the selective role of antibiotics has been studied in
+models making the prescribing rate explicit but without spatial
+structure~\cite{bonhoeffer1997,lipsitch2002}. A general account of the control counterpart is given
+in~\cite{sharomi2017}, and optimal control is increasingly asked to respect the
+dynamical structure of the model it acts on rather than to override it, as
+in~\cite{guerouah2026}; Appendix~\ref{sup:positioning} places the present work
+against this literature in more detail. The three strands have begun to meet, on real
+hospital data~\cite{shapiro2020}, on intra-hospital movements~\cite{tahir2021},
+and on national referral networks~\cite{donker2010}; what they do not provide, and what we aim at here,
+is an analytical treatment of the coupled system: a threshold, a global
+stability result, and a characterization of the optimal allocation.
+
+One modelling decision shapes what such a treatment can say. Antibiotic exposure
+can feed the colonized class directly, representing \emph{de novo} emergence
+under treatment~\cite{bonhoeffer1997}, or it can raise the rate at
+which an exposed patient \emph{acquires} an organism already circulating, which
+is what disruption of the commensal flora does~\cite{lipsitch2002} and the
+reading adopted in microbiome-structured and \textit{Clostridioides difficile}
+models~\cite{smith2021,lanzas2011}. We adopt the second,
+for a technical reason: a source term feeds the colonized class even when no
+resistant organism is present, so no zero-prevalence equilibrium exists and the
+threshold apparatus has no object, whereas amplified susceptibility keeps a
+genuine disease-free equilibrium. Each of the $n$ wards then carries four classes
+(susceptible, antibiotic-exposed, colonized, infected), and wards exchange
+patients through a directed weighted graph, with flow balance imposed so that
+each ward's occupancy is exactly constant: both the realistic regime for a
+hospital at capacity and the source of a compact invariant region. Antibiotic
+stewardship returns patients to the unamplified susceptible class; infection
+control reduces the local transmission rate.
+
+Analytically, we prove that the disease-free equilibrium is unique and strictly
+positive, given in closed form by the inverse of an M-matrix built from the
+transfer graph (Proposition~\ref{prop:dfe}); we compute $\Rz$ as the spectral
+radius of an explicit next-generation matrix whose transition blocks are
+M-matrices by column diagonal dominance (Section~\ref{sec:R0}); and we prove
+global asymptotic stability of the disease-free equilibrium whenever $\Rz<1$
+(Theorem~\ref{thm:gas}). That last point needs stating precisely. The standard
+route to global stability is not an assumption of small initial data but a
+structural sublinearity condition, that the nonlinear new-infection term be
+dominated by its linearization, $\mathcal{F}(x)y\le Fy$: hypothesis (H2)
+of~\cite{castillochavez2002}, the Metzler-matrix condition
+of~\cite{kamgang2008}, the form used with linear Lyapunov functionals
+in~\cite{shuai2013}, and the condition behind the known results for
+differential-susceptibility~\cite{bonzi2011} and metapopulation
+SIS~\cite{iggidr2012} models. It \emph{fails} here, because the
+effective susceptible pool $S_i+\sigma A_i$ can exceed its disease-free value: a
+hospital may start with more patients on antibiotics than the equilibrium
+carries. What restores the conclusion is a monotonicity property of the exposed
+class, whose deviation from the disease-free level obeys a differential
+inequality driven by an M-matrix with nonpositive forcing
+(Lemma~\ref{lem:comparison}) and therefore decays exponentially whatever the
+initial exposure, so that the residual term in the comparison is exponentially
+small rather than of second order and the Lyapunov estimate closes globally. The
+device is a comparison argument closed by an exponentially decaying
+perturbation~\cite{thieme1992} rather than a new method; what is new is that it
+recovers the threshold dichotomy where the usual sublinearity is unavailable.
+When $\Rz>1$ we prove uniform persistence and the existence of an endemic
+equilibrium (Theorem~\ref{thm:persistence}), and for a single ward that this
+equilibrium is unique with a forward bifurcation at $\Rz=1$
+(Theorem~\ref{thm:single}, stated and proved in Appendix~\ref{sup:single}).
+
+On the control side we minimize a cost combining clinical burden and effort,
+prove existence of an optimal pair by the Filippov--Cesari
+theorem~\cite{cesari1983}, and characterize it by Pontryagin's maximum
+principle~\cite{pontryagin1962} (Theorem~\ref{thm:pmp}). The
+adjoint system reveals a structure worth stating separately: the state propagates
+along the transfer graph while the costates propagate along its \emph{reverse},
+so the marginal value of an intervention in a ward is governed by the wards that
+ward feeds, not by those that feed it (Remark~\ref{rem:reversed}). Numerically,
+every quantity reported below is produced by the accompanying code, and the
+analysis is validated rather than illustrated (Appendix~\ref{sup:validation}). Proofs that are
+routine, the single-ward analysis and the validation and robustness experiments
+are in the appendices.
+
+
+%=====================================================================
+\section{The hospital-network model}\label{sec:model}
+%=====================================================================
+
+\subsection{Ward-level dynamics}
+
+Inside ward $i$ the patients present at time $t$ are split into susceptible and
+unexposed, $S_i(t)$; susceptible and currently exposed to antibiotics, $A_i(t)$,
+whose disrupted flora makes acquisition more likely; colonized without symptoms,
+$C_i(t)$; and carrying a declared resistant infection, $I_i(t)$, with occupancy
+$N_i=S_i+A_i+C_i+I_i$. Susceptible patients are placed on antibiotics at the
+ward-specific rate $\theta_i$ and a course ends spontaneously at rate $\eta$;
+colonization is acquired at the force of infection $\lambda_i$ for an unexposed
+patient and at $\sigma\lambda_i$ for an exposed one, the factor $\sigma\ge1$
+being the epidemiological content of the antibiotic risk; colonized patients
+progress to infection at rate $\alpha_C$ and clear at rate $\gamma_C$; infected
+patients are cured at rate $\gamma_I$ and die at rate $\delta_I$; and every
+patient is discharged at rate $\mu_i$, the reciprocal of the ward's mean length
+of stay. Transmission inside a ward is mass-action, the appropriate reduction at
+this scale since a Poisson contact network within a well-mixed group generates
+the same epidemic law~\cite{rempala2023}. Wards operate close to capacity, so we
+close the model by assuming each discharge is compensated by the admission of a
+susceptible patient from the community, keeping occupancy at $\Nb_i$. Admission of already colonized patients is discussed in Appendix~\ref{sup:wellposed}. With
+this closure the discharge rate of the susceptible class cancels against the
+admission rate, while discharges from the three other classes act as effective
+return flows into $S_i$.
+
+\subsection{Patient transfers}
+
+Wards are coupled by patient transfers. We write $\phi_{ij}\ge0$ for the number
+of patients moved per unit time from ward $j$ to ward $i$, with $\phi_{ii}=0$,
+and we assume throughout that these flows are balanced,
+\begin{equation}\label{eq:balance}
+\sum_{j=1}^n \phi_{ij}=\sum_{j=1}^n \phi_{ji}=:\tau_i,\qquad i=1,\dots,n,
+\end{equation}
+which expresses that a ward receives as many patients as it sends and is the
+condition under which occupancy can remain constant. A transferred patient is
+drawn at random from the source ward, so $g_{ij}=\phi_{ij}/\Nb_j$, and we set
+$G=(g_{ij})$ with $g_{ii}=0$ and
+\begin{equation}\label{eq:nu}
+\nu_i=\sum_{j=1}^n g_{ji}=\frac{\tau_i}{\Nb_i},
+\end{equation}
+the per-capita rate at which patients leave ward $i$. The associated directed graph is assumed strongly connected, equivalently $G$ is
+irreducible. Note that $\nu_i$ is a \emph{column} sum of $G$, a fact used
+repeatedly below.
+
+\subsection{The coupled system}
+
+Two controls act on the model. Antibiotic stewardship in ward $i$, of intensity
+$u_i(t)\ge0$, accelerates the return of exposed patients to the unamplified
+class, so that the total rate of leaving $A_i$ towards $S_i$ is
+$\eta+u_i(t)$. Infection control in ward $i$, of intensity $v_i(t)\in[0,1]$,
+reduces transmission by the factor $1-\varepsilon v_i(t)$, where
+$\varepsilon\in(0,1]$ is the maximal efficacy achievable by hand hygiene,
+contact precautions and cohorting. The force of infection in ward $i$ is
+therefore
+\begin{equation}\label{eq:foi}
+\lambda_i(t)=\bigl(1-\varepsilon v_i(t)\bigr)\,
+\frac{\beta_i^C C_i(t)+\beta_i^I I_i(t)}{\Nb_i},
+\end{equation}
+where $\beta_i^C$ and $\beta_i^I$ are the ward-specific transmission rates from
+colonized and infected patients. Writing $k_i(u_i)=\eta+u_i+\mu_i$, $a_i=\alpha_C+\gamma_C+\mu_i$ and
+$b_i=\gamma_I+\delta_I+\mu_i$, the model reads, for $i=1,\dots,n$,
+\begin{subequations}\label{eq:model}
+\begin{align}
+\dot S_i &= \mu_i(A_i+C_i)+(\mu_i+\delta_I)I_i+(\eta+u_i)A_i\nonumber\\
+&\quad +\gamma_C C_i+\gamma_I I_i-\theta_i S_i-\lambda_i S_i\nonumber\\
+&\quad +(GS)_i-\nu_i S_i,\label{eq:mS}\\
+\dot A_i &= \theta_i S_i-k_i(u_i)A_i-\sigma\lambda_i A_i\nonumber\\
+&\quad +(GA)_i-\nu_i A_i,\label{eq:mR}\\
+\dot C_i &= \lambda_i\bigl(S_i+\sigma A_i\bigr)-a_i C_i+(GC)_i-\nu_i C_i,
+ \label{eq:mC}\\
+\dot I_i &= \alpha_C C_i-b_i I_i+(GI)_i-\nu_i I_i,\label{eq:mI}
+\end{align}
+\end{subequations}
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_model.pdf}
+\caption{One ward of the model. Susceptible patients are prescribed antibiotics
+at rate $\theta_i$ and return to the unexposed class at rate $\eta$, at rate
+$u_i$ under stewardship, or on discharge and replacement at rate $\mu_i$;
+acquisition occurs at $\lambda_i$, amplified by $\sigma$ for an exposed patient.
+Grey arrows are the transfers.}
+\label{fig:model}
+\end{figure}
+
+
+Figure~\ref{fig:model} summarizes one ward. Here $(GX)_i=\sum_j g_{ij}X_j$ is the transfer
+inflow of class $X$ into ward $i$,
+and in~\eqref{eq:mS} the terms $\mu_i(A_i+C_i)+(\mu_i+\delta_I)I_i$ are the
+susceptible admissions replacing the patients discharged from the three other
+classes, the term $\mu_iS_i$ having cancelled against the replacement of
+discharged susceptibles. All rate parameters are assumed strictly positive,
+namely $\Nb_i,\mu_i,\theta_i,\beta^C_i,\beta^I_i>0$ and
+$\eta,\alpha_C,\gamma_C,\gamma_I>0$, with $\delta_I\ge0$ and $\sigma\ge1$:
+positivity of $\theta_i$ is what makes $A^0>0$, hence $\Theta_i\ge\Nb_i$ with
+equality exactly when $\sigma=1$, and positivity of $\beta^I_i$ and $\alpha_C$
+supplies the edges $I_i\to C_i$ and $C_i\to I_i$ used wherever irreducibility is
+invoked.
+
+We write $x=(S,A,C,I)\in\mathbb{R}^{4n}$ for the state, $u=(u_1,\dots,u_n)$ and
+$v=(v_1,\dots,v_n)$ for the controls, and $\Psi(x;u,v)$ for the right-hand side
+of~\eqref{eq:model}. Given $u_i^{\max}>0$, the admissible set $\mathcal{U}$ collects the pairs
+$(u,v)\in L^\infty([0,T];\mathbb{R}^{2n})$ with $u_i(t)\in[0,u_i^{\max}]$ and
+$v_i(t)\in[0,1]$ almost everywhere.
+
+%=====================================================================
+\section{Well-posedness and the disease-free equilibrium}\label{sec:wellposed}
+%=====================================================================
+
+\subsection{Invariant region}
+
+\begin{theorem}[Well-posedness and invariance]\label{thm:wellposed}
+Let $\Nb\in\mathbb{R}^n_{>0}$ and assume~\eqref{eq:balance}. The set
+\begin{equation}\label{eq:region}
+\mathcal{D}=\Bigl\{x\in\mathbb{R}^{4n}_{\ge0}\;:\;
+S_i+A_i+C_i+I_i=\Nb_i,\ i=1,\dots,n\Bigr\}
+\end{equation}
+is compact and convex, and for every $x^0\in\mathcal{D}$ and every
+$(u,v)\in\mathcal{U}$ the system~\eqref{eq:model} has a unique absolutely
+continuous solution defined for all $t\ge0$, which satisfies $x(t)\in\mathcal{D}$
+for all $t\ge0$. In particular $N_i(t)\equiv\Nb_i$.
+
+\emph{Proof:} Appendix~\ref{sup:wellposed}.
+\end{theorem}
+\subsection{The disease-free equilibrium}
+
+Set $\Delta(u)=\operatorname{diag}\bigl(\theta_i+k_i(u_i)+\nu_i\bigr)_{i=1}^n$.
+
+\begin{proposition}[Existence, uniqueness and positivity of the DFE]\label{prop:dfe}
+For every constant control level $u^0\in\prod_i[0,u_i^{\max}]$, the
+system~\eqref{eq:model} has exactly one equilibrium with $C=I=0$ in
+$\mathcal{D}$. It is given by
+\begin{equation}\label{eq:dfe}
+\begin{gathered}
+A^0=\bigl(\Delta(u^0)-G\bigr)^{-1}\bigl(\theta\odot\Nb\bigr),\\
+S^0=\Nb-A^0=\bigl(\Delta(u^0)-G\bigr)^{-1}\bigl(k(u^0)\odot\Nb\bigr),
+\end{gathered}
+\end{equation}
+where $\odot$ is the componentwise product, and it satisfies $0<A^0_i<\Nb_i$ for
+every $i$.
+
+\emph{Proof:} Appendix~\ref{sup:wellposed}.
+\end{proposition}
+The quantity that governs transmission at the disease-free state is the
+\emph{effective susceptible pool}
+\begin{equation}\label{eq:Theta}
+\Theta_i=S^0_i+\sigma A^0_i=\Nb_i+(\sigma-1)A^0_i,
+\end{equation}
+which interpolates between $\Nb_i$ when no patient is treated and $\sigma\Nb_i$
+when all are. The ratio $\Theta_i/\Nb_i=1+(\sigma-1)A^0_i/\Nb_i$ measures how
+much a ward's prescribing habits inflate its susceptibility, and it is the only
+channel through which stewardship acts on the threshold.
+
+
+%=====================================================================
+\section{Threshold analysis}\label{sec:threshold}
+%=====================================================================
+
+\subsection{The basic reproduction number}\label{sec:R0}
+
+The infected classes are $y=(C,I)\in\mathbb{R}^{2n}_{\ge0}$. Linearizing the
+$y$-subsystem of~\eqref{eq:model} at the disease-free equilibrium and splitting
+the result into new infections and transitions in the sense of van den Driessche
+and Watmough~\cite{vandendriessche2002}, in the tradition
+of~\cite{diekmann1990}, we obtain
+$\dot y=(F-V)y+r$ with
+\begin{equation}\label{eq:FV}
+F=\begin{pmatrix}\Lambda_C&\Lambda_I\\ 0&0\end{pmatrix},\qquad
+V=\begin{pmatrix}V_C&0\\ -\alpha_C\mathbb{I}_n&V_I\end{pmatrix},
+\end{equation}
+where, for a constant control pair $(u^0,v^0)$,
+\begin{equation}\label{eq:blocks}
+\begin{gathered}
+\Lambda_C=\operatorname{diag}\Bigl((1-\varepsilon v^0_i)
+ \tfrac{\Theta_i\beta_i^C}{\Nb_i}\Bigr),\\
+\Lambda_I=\operatorname{diag}\Bigl((1-\varepsilon v^0_i)
+ \tfrac{\Theta_i\beta_i^I}{\Nb_i}\Bigr),\\
+V_C=D_a+\operatorname{diag}(\nu)-G,\qquad
+V_I=D_b+\operatorname{diag}(\nu)-G,
+\end{gathered}
+\end{equation}
+with $D_a=\operatorname{diag}(a_i)$ and $D_b=\operatorname{diag}(b_i)$. New infections are local, acquisition happening in the ward where the patient is;
+the network enters through $V$, a colonized patient being transferable before
+clearing. Throughout, $\Rz(u^0,v^0)$ denotes the reproduction number at a constant control
+level and $\Rz$ abbreviates $\Rz(0,0)$, so a bare $\Rz$ is always the
+uncontrolled value. Statements holding at a general level carry their arguments;
+where a result is monotone in one instrument alone, as in
+Proposition~\ref{prop:floor}, only that argument is displayed.
+
+One remark on this linearization. The remainder is
+$r_i=\lambda_i(\widehat\Theta_i-\Theta_i)$ on the colonized rows and zero on the
+infected ones, with $\widehat\Theta_i=S_i+\sigma A_i$ the effective susceptible
+pool along the trajectory; since
+$\widehat\Theta_i-\Theta_i=(\sigma-1)(A_i-A^0_i)-C_i-I_i$, it is
+$O(\|y\|\,\|x-x^{\mathrm{DFE}}\|)$ and \emph{not} $O(\|y\|^2)$: the deviation of
+the antibiotic-exposed class is an independent direction, which is the difficulty
+Lemma~\ref{lem:comparison} resolves.
+
+\begin{lemma}[Structure of $V$]\label{lem:Mmatrix}
+The matrices $V_C$ and $V_I$ are nonsingular M-matrices with nonnegative
+inverses, and so is $V$. Consequently $V^{-1}\ge0$ and
+\begin{equation}\label{eq:Vinv}
+V^{-1}=\begin{pmatrix}V_C^{-1}&0\\
+\alpha_CV_I^{-1}V_C^{-1}&V_I^{-1}\end{pmatrix}.
+\end{equation}
+
+\emph{Proof:} Appendix~\ref{sup:threshold}.
+\end{lemma}
+\begin{proposition}[Basic reproduction number]\label{prop:R0}
+The reproduction number of~\eqref{eq:model} at the control level $(u^0,v^0)$
+is
+\begin{equation}\label{eq:R0}
+\begin{aligned}
+\Rz(u^0,v^0)&=\rho\bigl(FV^{-1}\bigr)\\
+&=\rho\Bigl(\Lambda_CV_C^{-1}+\alpha_C\,\Lambda_IV_I^{-1}V_C^{-1}\Bigr),
+\end{aligned}
+\end{equation}
+the control level entering through $\Lambda_C$ and $\Lambda_I$, which carry
+$\Theta_i(u^0)$ and the factor $1-\varepsilon v^0_i$. For a single ward ($n=1$,
+$G=0$, $\nu=0$) it reduces to
+\begin{equation}\label{eq:R0single}
+\begin{gathered}
+\Rz(u^0,v^0)=\frac{\Theta}{\Nb}\,(1-\varepsilon v^0)
+\left(\frac{\beta^C}{a}+\frac{\alpha_C\beta^I}{ab}\right),\\
+\frac{\Theta}{\Nb}=1+(\sigma-1)\frac{\theta}{\theta+k(u^0)} .
+\end{gathered}
+\end{equation}
+
+\emph{Proof:} Appendix~\ref{sup:threshold}.
+\end{proposition}
+The two summands of~\eqref{eq:R0} count, respectively, the secondary
+colonizations produced while a patient is colonized, the resolvent $V_C^{-1}$
+accumulating contributions over all wards visited before clearing, and those
+produced after progression to infection.
+
+\begin{proposition}[Transfers redistribute residence time]\label{prop:redistribute}
+For every nonnegative $G$ with zero diagonal,
+\begin{equation}\label{eq:redistribute}
+a^{\!\top}V_C^{-1}=\mathbf 1^{\!\top},\qquad
+b^{\!\top}V_I^{-1}=\mathbf 1^{\!\top}.
+\end{equation}
+In particular, when all wards share the same clearance rate $a_i\equiv a$, every
+column of $V_C^{-1}$ sums to $1/a$, whatever the transfers.
+
+\emph{Proof:} Appendix~\ref{sup:threshold}.
+\end{proposition}
+\begin{corollary}[Identical wards]\label{cor:invariance}
+Assume the balance condition~\eqref{eq:balance} and suppose the wards are
+identical in the sense that $\Nb_i\equiv\Nb$, $\mu_i\equiv\mu$,
+$\theta_i\equiv\theta$, $\beta^C_i\equiv\beta^C$, $\beta^I_i\equiv\beta^I$ and
+the reference controls are uniform, $u^0_i\equiv u^0$ and $v^0_i\equiv v^0$;
+uniformity of $u^0$ is what makes $k_i$ a scalar, and the argument fails at its
+first step without it. Then $\Rz$ does not depend on $G$ at all.
+
+\emph{Proof:} Appendix~\ref{sup:threshold}.
+\end{corollary}
+\begin{remark}[What transfers do to the threshold]\label{rem:dilution}
+The entry $(V_C^{-1})_{ij}$ is the expected time a patient colonized in ward $j$
+spends colonized in ward $i$, so Proposition~\ref{prop:redistribute} says that
+the \emph{clearance-weighted} total of that time is invariant under the transfer
+matrix: the patient leaves the colonized state with probability one. The
+unweighted total is not invariant, since $a_i$ contains the discharge rate
+$\mu_i$. Corollary~\ref{cor:invariance} identifies the channels, and under its
+ward-uniformity hypotheses the clearance and progression rates and the two
+transmission intensities are ward-independent at every $G$ at once, so transfers
+act through heterogeneity in any of those four; heterogeneity of the clearance
+rates alone already suffices (Appendix~\ref{sup:threshold}). The direction of the effect is not automatic, since
+transfers redistribute antibiotic-exposed patients too, hence $\Theta$, and the
+two channels can oppose each other, as in patch models more
+broadly~\cite{gao2020}. What transfers do create, whenever $\Rz>1$ and the graph
+is irreducible, is coupling: by Theorem~\ref{thm:persistence} persistence is
+uniform across all wards at once, so a ward whose own reproduction number is
+below one is held above zero prevalence by its neighbours.
+\end{remark}
+
+\begin{proposition}[Stewardship has a floor]\label{prop:floor}
+Fix the infection-control level $v^0$ and regard $\Rz$ as a function of the
+stewardship level $u^0$. Then $\Rz$ is nonincreasing in each $u^0_i$, and, using $\sigma\ge1$,
+\begin{equation}\label{eq:floor}
+\Rz(u^0)\ \ge\ \Rz^{\infty}:=\rho\Bigl(\Lambda^{\infty}_CV_C^{-1}
++\alpha_C\Lambda^{\infty}_IV_I^{-1}V_C^{-1}\Bigr),
+\end{equation}
+where $\Lambda^{\infty}_C$ and $\Lambda^{\infty}_I$ are the
+blocks~\eqref{eq:blocks} with $\Theta_i$ replaced by $\Nb_i$, and
+$\Rz(u^0)\to\Rz^{\infty}$ as $\min_iu^0_i\to\infty$. Stewardship alone can
+therefore bring the hospital below threshold only if $\Rz^{\infty}<1$. For
+$\sigma=1$ the bound is an equality for every $u^0$, since $\Theta_i=\Nb_i$
+identically: stewardship then has no effect on the threshold at all, the
+degenerate case of the statement rather than an exception to it.
+
+\emph{Proof:} Appendix~\ref{sup:threshold}.
+\end{proposition}
+Two readings are worth recording. First, $\Rz^{\infty}$ is exactly the
+reproduction number of the same hospital with $\sigma=1$: it is what remains once
+the amplification of susceptibility is removed, and it does not depend on
+$\sigma$. Stewardship acts only by shrinking the amplified pool back towards
+$\Nb$, so whatever effort is spent it cannot remove the transmission that would
+occur with no antibiotic exposure. Second, the next-generation matrix is
+entrywise affine and nondecreasing in $\sigma$, so $\Rz$ is nondecreasing with
+$\Rz^{\infty}$ at $\sigma=1$; the spectral radius of an affine family is not
+itself affine, and the near-linearity measured in Appendix~\ref{sup:threshold} is
+a numerical property of this network, not a consequence of the proposition.
+
+\subsection{Local and global stability of the disease-free equilibrium}
+
+Local stability follows from the general theory.
+
+\begin{proposition}[Local stability]\label{prop:las}
+The disease-free equilibrium of~\eqref{eq:model} is locally asymptotically
+stable if $\Rz<1$ and unstable if $\Rz>1$. Equivalently, $s(F-V)<0$ if and only
+if $\Rz<1$, where $s(\cdot)$ denotes the spectral abscissa.
+
+\emph{Proof:} Appendix~\ref{sup:stability}.
+\end{proposition}
+
+Linear Lyapunov functionals $w^{\!\top}y$, with $w$ built from the inverse of
+$V-F$, are the standard route to global stability~\cite{shuai2013}, carried out for a two-stage cascade structurally close to ours
+in~\cite{diouf2014}. What
+makes two susceptible classes of different susceptibility delicate is that
+$S_i(t)+\sigma A_i(t)$ may exceed its disease-free value $\Theta_i$, so the
+linearized transmission term does not dominate the nonlinear one. The following
+lemma removes the obstruction.
+
+\begin{lemma}[Monotone control of the exposed class]\label{lem:comparison}
+Let $x(\cdot)$ solve~\eqref{eq:model} in $\mathcal{D}$ with admissible controls
+satisfying $u(t)\ge u^0$ componentwise for almost every $t$, $v(\cdot)$
+arbitrary, and set $z(t)=A(t)-A^0$, where $A^0$ is the disease-free level at
+the reference level $u^0$. Then
+\begin{equation}\label{eq:z}
+\begin{gathered}
+\dot z=-\mathcal{M}z-\theta\odot(C+I)-\sigma\lambda\odot A
+-(u-u^0)\odot A,\\
+\mathcal{M}=\Delta(u^0)-G,
+\end{gathered}
+\end{equation}
+and consequently, componentwise,
+\begin{equation}\label{eq:zbound}
+z(t)\le e^{-\mathcal{M}t}z(0)\quad\text{for all }t\ge0 .
+\end{equation}
+In particular there are constants $\kappa\ge1$ and $\varrho>0$, depending only
+on $\mathcal{M}$, such that $z_i(t)\le\kappa e^{-\varrho t}\max_j z_j(0)^+$ for
+all $i$ and $t$, and $z(0)\le0$ implies $z(t)\le0$ for all $t\ge0$.
+\end{lemma}
+
+\begin{proof}
+On $\mathcal{D}$ we have $S_i=\Nb_i-A_i-C_i-I_i$ and $S^0_i=\Nb_i-A^0_i$, so
+$S_i-S^0_i=-z_i-C_i-I_i$. Subtracting the equilibrium
+relation $\theta_iS^0_i-k_iA^0_i+(GA^0)_i-\nu_iA^0_i=0$
+from~\eqref{eq:mR} gives
+\[
+\begin{aligned}
+\dot z_i&=\theta_i(S_i-S^0_i)-k_i(u^0_i)z_i+(Gz)_i-\nu_iz_i\\
+&\quad -\sigma\lambda_iA_i-(u_i-u^0_i)A_i\\
+&=-\bigl[(\Delta(u^0)-G)z\bigr]_i-\theta_i(C_i+I_i)\\
+&\quad -\sigma\lambda_iA_i-(u_i-u^0_i)A_i,
+\end{aligned}
+\]
+which is~\eqref{eq:z}. The matrix $-\mathcal{M}$ is Metzler, so
+$e^{-\mathcal{M}t}\ge0$ for all $t\ge0$, and the forcing term
+$f(t)=-\theta\odot(C+I)-\sigma\lambda\odot A-(u-u^0)\odot A$ is nonpositive
+because all state variables and all rates are nonnegative and $u\ge u^0$. The variation-of-constants formula
+gives
+\[
+z(t)=e^{-\mathcal{M}t}z(0)+\int_0^t e^{-\mathcal{M}(t-s)}f(s)\,ds
+\le e^{-\mathcal{M}t}z(0),
+\]
+the integral being a nonnegative matrix applied to a nonpositive vector. This
+is~\eqref{eq:zbound}. The matrix $\mathcal{M}=\Delta(u^0)-G$ is a $Z$-matrix whose $j$-th column sums
+to $\theta_j+k_j(u^0_j)>0$ by~\eqref{eq:nu}, hence a nonsingular M-matrix by
+strict column diagonal dominance~\cite[Ch.~6]{berman1979}; all its eigenvalues
+therefore have positive real part. Fix any $\varrho$ with
+$0<\varrho<\min\{\operatorname{Re}\zeta:\zeta\in\operatorname{spec}(\mathcal{M})\}$.
+Then $\|e^{-\mathcal{M}t}\|_\infty\le\kappa e^{-\varrho t}$ for some
+$\kappa\ge1$, and $e^{-\mathcal{M}t}\ge0$ gives
+$z_i(t)\le(e^{-\mathcal{M}t}z(0)^+)_i\le\kappa e^{-\varrho t}\max_jz_j(0)^+$.
+Finally $z(0)\le0$ implies $e^{-\mathcal{M}t}z(0)\le0$, hence $z(t)\le0$.
+\end{proof}
+
+\begin{theorem}[Global asymptotic stability of the DFE]\label{thm:gas}
+Assume $\Rz<1$ at the reference control level $(u^0,v^0)$ and let the applied
+controls satisfy $u(t)\ge u^0$ and $v(t)\ge v^0$ componentwise for almost every
+$t$. Then the infected classes vanish exponentially,
+\begin{equation}\label{eq:gasdecay}
+\|y(t)\|_1\le\Gamma\,e^{-\varsigma t}\,\|y(0)\|_1,
+\end{equation}
+with $\Gamma$ and $\varsigma>0$ depending only on the data and not on the
+controls. If moreover the stewardship level is held at the reference value,
+$u(t)\equiv u^0$, with $v(\cdot)$ still arbitrary subject to $v\ge v^0$, then
+in addition $A(t)\to A^0$ and $S(t)\to S^0$, and the disease-free equilibrium is
+stable in the sense of Lyapunov uniformly with respect to the admissible
+$v(\cdot)$. If both controls are held constant at $(u^0,v^0)$ the system is
+autonomous and the equilibrium is globally asymptotically stable.
+\end{theorem}
+
+\begin{proof}
+Write $y=(C,I)$ and let $\widehat\Theta_i(t)=S_i(t)+\sigma A_i(t)$ be the
+effective susceptible pool along the trajectory, to be distinguished from its
+disease-free value $\Theta_i$ of~\eqref{eq:Theta}. On $\mathcal{D}$,
+\[
+\begin{aligned}
+\widehat\Theta_i&=\Nb_i-C_i-I_i+(\sigma-1)A_i\\
+&\le\Nb_i+(\sigma-1)A_i=\Theta_i+(\sigma-1)z_i,
+\end{aligned}
+\]
+using~\eqref{eq:Theta}; combined with Lemma~\ref{lem:comparison} this yields
+$\widehat\Theta_i(t)\le\Theta_i+(\sigma-1)\kappa e^{-\varrho t}\zeta_0$ with
+$\zeta_0=\max_j z_j(0)^+\le\max_j\Nb_j$. Since $v(t)\ge v^0$, the
+factor $1-\varepsilon v_i(t)$ in~\eqref{eq:foi} is bounded by
+$1-\varepsilon v^0_i$, so from~\eqref{eq:mC}--\eqref{eq:mI},
+\begin{equation}\label{eq:ycomp}
+\dot y\le (F-V)y+\varphi(t)\,\Xi y,\qquad
+\varphi(t)=(\sigma-1)\kappa\zeta_0e^{-\varrho t},
+\end{equation}
+where $F,V$ are the matrices~\eqref{eq:FV} evaluated at $(u^0,v^0)$ and
+\[
+\Xi=\begin{pmatrix}
+\operatorname{diag}(\xi^C_i)&\operatorname{diag}(\xi^I_i)\\
+0&0\end{pmatrix}\ \ge 0,
+\]
+where $\xi^X_i=(1-\varepsilon v^0_i)\beta^X_i/\Nb_i$ for $X\in\{C,I\}$.
+
+We now build the Lyapunov weight. Since $V^{-1}\ge0$ by
+Lemma~\ref{lem:Mmatrix} and $F\ge0$, the matrix $V^{-1}F$ is nonnegative, and
+$\rho(V^{-1}F)=\rho(FV^{-1})=\Rz<1$ because the two products have the same
+nonzero eigenvalues. Hence the Neumann series
+$(\mathbb{I}-V^{-1}F)^{-1}=\sum_{m\ge0}(V^{-1}F)^m$ converges and is
+nonnegative, so
+$(V-F)^{-1}=(\mathbb{I}-V^{-1}F)^{-1}V^{-1}\ge0$. As $V-F$ is a $Z$-matrix
+--- the off-diagonal entries of $V$ are nonpositive and those of $F$ are
+nonnegative, $F$ being diagonal in each block --- a $Z$-matrix with nonnegative
+inverse is a nonsingular M-matrix~\cite[Ch.~6]{berman1979}. Set
+$w^{\!\top}=\mathbf 1^{\!\top}(V-F)^{-1}\ge0$, so that
+$w^{\!\top}(F-V)=-\mathbf 1^{\!\top}$. Strict positivity of $w$ needs no
+irreducibility: $V-F$ is nonsingular, so no column of $(V-F)^{-1}$ vanishes,
+and each $w_j=\sum_i\bigl((V-F)^{-1}\bigr)_{ij}$ is a sum of nonnegative
+entries that are not all zero, hence $w_j>0$. This matters because $\Lambda_C$ and $\Lambda_I$
+degenerate as $\varepsilon v^0_i\to1$: a ward at maximal infection control
+contributes no new-infection edge, so an argument resting on irreducibility of
+$V-F$ would have to track how many wards are so driven. The construction above
+avoids the question. Let $\mathcal{L}(t)=w^{\!\top}y(t)\ge0$.
+Multiplying~\eqref{eq:ycomp} by $w^{\!\top}\ge0$ and using $y\ge0$,
+\[
+\begin{gathered}
+\dot{\mathcal{L}}\le-\|y\|_1+\varphi(t)\,w^{\!\top}\Xi y
+\le\bigl(-1+c_\Xi\varphi(t)\bigr)\|y\|_1,\\
+c_\Xi=\bigl\|\Xi^{\!\top}w\bigr\|_\infty.
+\end{gathered}
+\]
+Choose $t_0\ge0$ with $c_\Xi\varphi(t)\le\tfrac12$ for $t\ge t_0$; such a $t_0$
+exists and depends only on the data, not on the initial condition, because
+$\zeta_0\le\max_j\Nb_j$. Using $\mathcal{L}\le\|w\|_\infty\|y\|_1$ we get, for
+$t\ge t_0$,
+\[
+\begin{gathered}
+\dot{\mathcal{L}}\le-\tfrac12\|y\|_1\le-\frac{1}{2\|w\|_\infty}\mathcal{L},
+\quad\text{hence}\\
+\mathcal{L}(t)\le\mathcal{L}(t_0)\,e^{-(t-t_0)/(2\|w\|_\infty)} .
+\end{gathered}
+\]
+On $[0,t_0]$ the quantity $\mathcal{L}$ is bounded because $\mathcal{D}$ is
+compact. Since $w>0$, $\mathcal{L}(t)\to0$ forces $y(t)\to0$ exponentially.
+
+On $[0,t_0]$ the same inequality with the constant frozen at its initial value,
+$\dot{\mathcal{L}}\le\bigl(-1+c_\Xi\varphi(0)\bigr)^{+}\|y\|_1
+\le\bigl[(-1+c_\Xi\varphi(0))^{+}/\min_jw_j\bigr]\mathcal{L}$, gives
+$\mathcal{L}(t_0)\le\mathcal{L}(0)e^{c't_0}$ with $c'$ and $t_0$ depending only
+on the data. Since $\min_jw_j\|y\|_1\le\mathcal{L}\le\|w\|_\infty\|y\|_1$, this
+is~\eqref{eq:gasdecay}, with $\Gamma$ and $\varsigma$ independent of the
+controls.
+
+The remaining two conclusions concern the uninfected classes, and here the
+stewardship hypothesis is not cosmetic. Under $u\equiv u^0$ the forcing
+in~\eqref{eq:z} is bounded by a multiple of $\|y\|$, and a two-sided
+variation-of-constants estimate gives $z\to0$, hence $A\to A^0$ and $S\to S^0$,
+uniformly over the admissible $v$; when the applied stewardship genuinely exceeds
+the reference level, the point evaluated at $u^0$ is no longer an equilibrium of
+the controlled system, since $\dot A=-(u-u^0)\odot A^0$ there with $A^0>0$
+strictly. Appendix~\ref{sup:stability} gives both arguments and measures the displacement on the
+calibrated hospital, where $A^0$ moves by \vdfeShift{} patients between $u=0$ and
+$u=u^{\max}$.
+\end{proof}
+
+\begin{remark}[What is gained]\label{rem:gain}
+The control hypotheses evaluate the threshold at the weakest effort actually
+applied; $u^0=v^0=0$ gives a statement in terms of the uncontrolled $\Rz$. Their
+asymmetry is worth noting: $v$ may vary freely above $v^0$, whereas the
+conclusions about the uninfected classes need $u$ held at $u^0$, because
+stewardship moves the disease-free level of the exposed class itself while
+infection control does not. No condition on the initial data is needed. Irreducibility of $G$ enters only through
+Proposition~\ref{prop:dfe}, to place the disease-free equilibrium in the
+interior; the decay estimate needs no connectivity assumption, the Lyapunov
+weight being built without one.
+\end{remark}
+
+\subsection{Persistence and endemic equilibria}
+
+\begin{theorem}[Uniform persistence and endemic equilibrium]\label{thm:persistence}
+Assume $\Rz>1$ at the constant control level $(u^0,v^0)$, and let the controls
+be held at that level. Note that $\Rz>0$ already forces $\varepsilon v^0_i<1$ in some ward, which is
+what the proof needs: were it $1$ everywhere, $F$ would vanish and $\Rz$ with
+it. Then the semiflow induced by~\eqref{eq:model} on
+$\mathcal{D}$ is uniformly persistent with respect to
+$(\mathcal{D}_0,\partial\mathcal{D}_0)$, where
+$\mathcal{D}_0=\{x\in\mathcal{D}:\sum_i(C_i+I_i)>0\}$: there exists
+$\epsilon>0$, independent of the initial condition, such that
+\[
+\liminf_{t\to\infty}\ \min_i\bigl(C_i(t)+I_i(t)\bigr)\ \ge\ \epsilon
+\qquad\text{for every } x^0\in\mathcal{D}_0 .
+\]
+The persistence theorems this rests on control $\|y\|$ rather than
+$\min_iY_i$, and the two are equivalent here. Writing $Y_i=C_i+I_i$, step~1 of
+the proof in Appendix~\ref{sup:stability} gives
+$\dot Y\ge\bigl(G-\operatorname{diag}(c_i+\nu_i)\bigr)Y$, so by comparison
+$Y(t)\ge e^{G-\operatorname{diag}(c_i+\nu_i)}\,Y(t-1)$ with a matrix that is
+strictly positive because $G$ is irreducible; hence
+$\min_iY_i(t)\ge\varkappa_0\|Y(t-1)\|_1$ for a constant $\varkappa_0>0$
+depending only on the data, and a lower bound on $\liminf\|y\|$ transfers to
+one on $\liminf\min_iY_i$.
+Moreover~\eqref{eq:model} has at least one endemic equilibrium $x^*$ with
+$C^*_i>0$ and $I^*_i>0$ for all $i$.
+\end{theorem}
+\section{Optimal allocation of the two interventions}\label{sec:control}
+%=====================================================================
+
+\subsection{The control problem}
+
+Over a planning horizon $T>0$ we penalize the clinical burden and the
+intervention effort through
+\begin{equation}\label{eq:cost}
+\begin{aligned}
+J(u,v)=\int_0^T\sum_{i=1}^n\Bigl(&w_CC_i(t)+w_II_i(t)\\
+&+\tfrac{b^u_i}{2}u_i(t)^2+\tfrac{b^v_i}{2}v_i(t)^2\Bigr)dt,
+\end{aligned}
+\end{equation}
+with $w_C,w_I\ge0$ the costs of a colonized and of an infected patient-day and
+$b^u_i,b^v_i>0$ the marginal costs of the two instruments in ward $i$; the
+quadratic effort terms encode diminishing returns. The problem is
+\begin{equation}\label{eq:ocp}
+\min_{(u,v)\in\mathcal{U}}J(u,v)\quad\text{subject to \eqref{eq:model} and }
+x(0)=x^0\in\mathcal{D}.
+\end{equation}
+
+\begin{proposition}[Existence of an optimal pair]\label{prop:existence}
+Problem~\eqref{eq:ocp} admits a solution $(u^*,v^*)\in\mathcal{U}$.
+
+\emph{Proof:} Appendix~\ref{sup:control}.
+\end{proposition}
+\subsection{Pontryagin characterization}
+
+Let $\ell=(\ell^S,\ell^A,\ell^C,\ell^I)\in\mathbb{R}^{4n}$ be the costate and
+define the Hamiltonian
+\begin{equation}\label{eq:hamiltonian}
+\begin{aligned}
+\mathcal{H}(x,u,v,\ell)=\sum_{i=1}^n\Bigl(&w_CC_i+w_II_i\\
+&+\tfrac{b^u_i}{2}u_i^2+\tfrac{b^v_i}{2}v_i^2\Bigr)+\ell\cdot \Psi(x;u,v).
+\end{aligned}
+\end{equation}
+The following quantity governs the whole characterization:
+\begin{equation}\label{eq:Delta}
+\Pi_i=(\ell^C_i-\ell^S_i)S_i+\sigma(\ell^C_i-\ell^A_i)A_i,
+\end{equation}
+the marginal cost of one additional unit of force of infection in ward $i$,
+weighting each susceptible class by its size and its susceptibility.
+
+\begin{theorem}[Optimality system]\label{thm:pmp}
+Let $(u^*,v^*)$ be optimal for~\eqref{eq:ocp} with trajectory $x^*$. Then there
+exists an absolutely continuous costate $\ell$ satisfying, for
+$i=1,\dots,n$, the adjoint equations
+\begin{subequations}\label{eq:adjoint}
+\begin{align}
+\dot\ell^S_i&=\theta_i(\ell^S_i-\ell^A_i)+\lambda_i(\ell^S_i-\ell^C_i)
++\nu_i\ell^S_i-(G^{\!\top}\ell^S)_i,\\
+\dot\ell^A_i&=k_i(u^*_i)(\ell^A_i-\ell^S_i)
++\sigma\lambda_i(\ell^A_i-\ell^C_i)\nonumber\\
+&\quad +\nu_i\ell^A_i-(G^{\!\top}\ell^A)_i,\\
+\dot\ell^C_i&=-w_C-(\mu_i+\gamma_C)\ell^S_i+(a_i+\nu_i)\ell^C_i\nonumber\\
+&\quad -\alpha_C\ell^I_i-(G^{\!\top}\ell^C)_i\nonumber\\
+&\quad -(1-\varepsilon v^*_i)\tfrac{\beta^C_i}{\Nb_i}\Pi_i,\\
+\dot\ell^I_i&=-w_I-(\mu_i+\gamma_I+\delta_I)\ell^S_i\nonumber\\
+&\quad +(b_i+\nu_i)\ell^I_i-(G^{\!\top}\ell^I)_i\nonumber\\
+&\quad -(1-\varepsilon v^*_i)\tfrac{\beta^I_i}{\Nb_i}\Pi_i,
+\end{align}
+\end{subequations}
+with the transversality conditions $\ell(T)=0$, and the optimal controls are
+given pointwise almost everywhere by
+\begin{equation}\label{eq:ustar}
+u^*_i(t)=\min\left\{u_i^{\max},\
+\max\left\{0,\ \frac{\bigl(\ell^A_i-\ell^S_i\bigr)A^*_i}{b^u_i}\right\}\right\},
+\end{equation}
+\begin{equation}\label{eq:vstar}
+v^*_i(t)=\min\left\{1,\
+\max\left\{0,\ \frac{\varepsilon\,\Pi_i}{b^v_i}\cdot
+\frac{\beta^C_iC^*_i+\beta^I_iI^*_i}{\Nb_i}\right\}\right\}.
+\end{equation}
+Both minimizers are unique, the Hamiltonian being strictly convex in each
+control variable.
+
+\emph{Proof:} Appendix~\ref{sup:control}.
+\end{theorem}
+\begin{remark}[What the optimality system does and does not give]
+The conditions of Theorem~\ref{thm:pmp} are necessary, not sufficient: the state
+equation is nonlinear, the Hamiltonian is not jointly convex in $(x,u,v)$, and an
+extremal need not be the global minimizer. The control computed in
+Section~\ref{sec:numerics} is an extremal, and the gains reported there are
+properties of that extremal.
+\end{remark}
+
+\begin{remark}[Costates run on the reversed graph]\label{rem:reversed}
+The state equations~\eqref{eq:model} contain $G$, the adjoint
+equations~\eqref{eq:adjoint} contain $G^{\!\top}$: colonization travels forward
+along the transfer graph while marginal value travels backward along the same
+edges, so the value of preventing a colonization in ward $i$ accumulates the
+values of the wards that $i$ \emph{feeds}. The epidemiological reading is
+established in metapopulation control~\cite{rowthorn2009}; what the formulas add
+is the trade-off, since by~\eqref{eq:vstar} $v^*_i$ is proportional to the
+\emph{product} of $\Pi_i$, the value accumulated downstream, and the force of
+infection present now. Effort goes where downstream value meets present pressure,
+which is neither the most prevalent ward nor the most upstream one but the ward
+where the two coincide. Read the same way, $u^*_i$ is proportional to the number
+of exposed patients and to $\ell^A_i-\ell^S_i$; both controls are local in the
+state and global in the costate.
+\end{remark}
+
+
+%=====================================================================
+\section{Numerical study}\label{sec:numerics}
+%=====================================================================
+
+Every figure and number below is produced by the accompanying code. Integration
+uses the classical fourth-order Runge--Kutta scheme with step $\Delta t=\vdtStep$ day; the state solve is fourth order but the
+optimality system is not, since the controls are interpolated linearly at the
+midpoints, and we measured the resulting order, $\vcostateOrder$, rather than let
+the fourth-order label stand for the whole computation.
+Appendix~\ref{sup:validation} reports the validation: conservation of ward
+occupancy, agreement between the next-generation splitting and the numerical
+linearization over \vjacTrials{} randomized parameter sets, the closed-form
+endemic equilibrium against simulation, and its local stability over five hundred
+supercritical draws.
+
+\subsection{Units in which results are reported}\label{sec:units}
+
+Raw counts are not comparable across the experiments that follow. The size sweep
+alone spans a factor of sixteen in beds, the endemic and seeded scenarios start
+from different states, and a burden expressed in patient-days grows with the
+horizon whether or not the epidemiology changes. Every quantity that reaches a
+figure or a table is therefore reduced to an intensive one before it is shown,
+using the denominator that the corresponding surveillance practice uses, and the
+choice is dictated by what the quantity is rather than made uniform for its own
+sake.
+
+A cumulative burden --- infected, colonized or antibiotic-exposed patient-days
+--- is divided by the patient-days at risk over the same window,
+$\sum_i\Nb_i\,T$, and reported per thousand. That is the denominator
+healthcare-associated infection surveillance and antimicrobial-use reporting
+use, and because occupancy is constant by Theorem~\ref{thm:wellposed} it is an
+exact constant here and not an estimate. One caution about reading these figures
+against published ones, which we state because the units invite a comparison the
+quantities do not support. What is counted here is a prevalence integral,
+patient-days spent infected, whereas surveillance publishes an incidence
+density, new cases per 1000 patient-days; the two differ by a factor of five on
+this hospital, \vinfNone{} against \vincInfNone{} without control, and both are
+reported below where the distinction matters. For the same reason the antibiotic
+column is a length of therapy and not the days of therapy of an
+antimicrobial-use report, which counts one day per agent administered. An
+instantaneous head-count, by contrast, is divided by the occupied beds and
+reported as a percentage: that is point prevalence, the quantity a prevalence
+survey measures, and it is the natural scale for a curve in time. Category
+comparisons use each category's own patient-days as the denominator, so a bar
+measures burden density and is not inflated by a category merely being large.
+
+Control effort needs two conventions, not one, and conflating them would be a
+mistake. Where the question is how hard an instrument is pushed in a given ward,
+$u_i$ is divided by its admissible cap $u_i^{\max}$ and infection control is
+already in $[0,1]$; that is the scale of the heat maps, and it puts the two
+instruments side by side. Where the question is how a fixed budget is
+\emph{distributed}, effort must be counted in patient-days, that is weighted by
+ward capacity, since an hour of hand hygiene in a four-bed ward is not an hour in
+a forty-bed ward. The two answers differ substantially: the intensive care units
+take \vuShareIcu\,\% of the stewardship and \vvShareIcu\,\% of the infection
+control by patient-days, against \vuShareIcuRaw\,\% and \vvShareIcuRaw\,\% of the
+per-patient intensity, so each figure and sentence below says which it means.
+The cap itself cannot be what makes such a share meaningful: it is ward-uniform
+here and cancels from any ratio.
+
+Reproduction numbers, reductions, shares, spectral sensitivities and relative
+errors are dimensionless as they stand and are left alone; rate parameters are
+quoted per day, or as the length of stay they determine. Each denominator is
+defined in one place in the code, so a figure and the table it accompanies
+cannot drift apart.
+
+One consequence is worth stating, because it protects a conclusion below. The
+paired stochastic comparison is invariant under this rescaling: dividing every
+replicate by the same constant leaves win rates, signed-rank $p$-values and
+correlations unchanged, and rescales the paired advantage and its confidence
+interval by that constant. Normalizing changes how the result reads, not what it
+says.
+
+\subsection{The synthetic hospital, and where the threshold sits}
+
+We consider a hospital with $n=\vnWards$ wards and $\vnBeds$ beds --- four
+intensive care units, six surgical wards, eight medical wards, two long-term care
+units, whose parameters are listed in Appendix~\ref{sup:tables}. The transfer kernel
+decays exponentially with clinical distance, is biased towards the downstream
+care pathway, and is balanced by the Sinkhorn--Knopp iteration so
+that~\eqref{eq:balance} holds. It moves \vdailyTransfers{} patients per day, so \vtransferShare\,\% of ward
+exits are transfers rather than discharges, the natural point of contact with the
+measured movement matrices of~\cite{tahir2021}, to which the kernel was not
+fitted, so the calibration illustrates the theory rather than describing a
+particular hospital.
+
+At these values $\Rz=\vRzero$, and the heterogeneity behind that figure is more
+informative than the figure itself: each ward's reproduction number in isolation
+ranges from $\vRisoMin$ to $\vRisoMax$, so only $\vnSupercritical$ wards could
+sustain transmission alone, the intensive care units averaging $\vRisoIcuMean$
+against $\vRisoLtcMean$ for long-term care, with \vabxFracIcu\,\% of intensive
+care patients on antibiotics at the disease-free equilibrium against
+\vabxFracLtc\,\% in long-term care. These isolated values carry the same artefact
+as the counterfactual discussed next, since switching a ward's transfers off
+lengthens its stay unless the discharge rate is compensated: holding each stay
+fixed brings the largest down from $\vRisoMax$ to $\vRisoMaxLos$, with the
+supercritical count \vnSupercriticalLos{} either way and the ranking unchanged.
+These two values are not independent of the counterfactuals below: with $G=0$ the
+next-generation matrix is block diagonal by ward, so a transfer-free hospital's
+reproduction number \emph{is} the largest of its isolated ones.
+
+On a hospital of identical wards $\Rz$ is invariant under the transfer intensity
+to \vhomoSpread, which is Corollary~\ref{cor:invariance}. On the heterogeneous
+hospital the answer depends on what one holds fixed: setting $G$ to zero and
+leaving the discharge rates alone raises $\Rz$ from $\vRzero$ to
+$\vRnoTransfer$, but that counterfactual hospital also keeps its patients
+$\vlosFree$ days in intensive care instead of $\vlosTab$, the total exit rate
+being $\mu_i+\nu_i$; compensating to hold each ward's stay fixed gives
+$\vRnoTransferLos$ instead, so transfers appear to \emph{raise} the threshold
+slightly. The two bracket the effect, at $\vdilution$ and $\vdilutionLos$ per cent, and
+differ in what they hold fixed about the \emph{hospital} rather than about the
+transfers: the first keeps the clearance rates $a_i$, hence the residence time
+Proposition~\ref{prop:redistribute} holds invariant.
+
+Applied uniformly, stewardship at the admissible cap reduces $\Rz$ to
+$\vRzeroStewardship$, and pushing beyond that cap does not help much because, by
+Proposition~\ref{prop:floor}, the reduction is bounded below by the floor
+$\Rz^{\infty}=\vRzeroFloor$. What the proposition rules out is not that stewardship
+suffices in some hospital --- one with slightly lower $\beta^C_i$ would have a
+floor below one --- but the belief that it must suffice if pushed hard enough.
+Maximal infection control alone reaches $\vRzeroHygiene$, and the two combined
+give $\vRzeroBoth$.
+
+\subsection{Comparing allocation strategies at equal budget}
+
+An index case is admitted to the intensive care unit of highest isolated
+reproduction number, two colonized patients at $t=0$, and we follow the hospital
+for $T=\vhorizon$ days. Four interventions are compared against the uncontrolled
+trajectory: a uniform policy; a throughput-targeted policy proportional to
+$\nu_i$, computable from admission records without any model; a risk-targeted
+policy proportional to the ward's isolated reproduction number; and the solution
+of~\eqref{eq:ocp}. Each static policy is rescaled to spend exactly what the
+optimum spends on each instrument, so the four differ only in how a fixed budget
+is distributed across wards and time.
+
+\begin{table*}[!t]
+\centering
+\caption{Outcomes over $T=\vhorizon$ days at equal control budget. Reduction is
+relative to no control; the last column is $\Rz(\bar u,\bar v)$ at the
+time-averaged control levels.}
+\label{tab:results}
+\input{results/table_results}
+\end{table*}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_scenarios.pdf}
+\caption{(a) Infected prevalence over the horizon under the five strategies and
+(b) infected days per 1000 patient-days at risk within each ward category, a
+burden density that does not reward a category simply for being large. All four
+controlled strategies spend the same budget.}
+\label{fig:scenarios}
+\end{figure}
+
+At equal budget the uniform policy avoids \vredUnif\,\% of the infected
+patient-days, the throughput ranking \vredThr\,\%, the risk ranking
+\vredRisk\,\%, and the dynamic optimum \vredOpt\,\%
+(Table~\ref{tab:results}); Figure~\ref{fig:scenarios}(a) shows the prevalence
+curves and Figure~\ref{fig:scenarios}(b) the burden \emph{density} by ward
+category, each against its own patient-days, which is a different statement from
+the absolute burden a raw count would show and one that does not reward a
+category for being large;
+relative to the best static comparator the optimum still avoids
+\vgainOptVsRisk\,\% of the remaining burden. Two columns run the other way. At
+the end of the horizon the optimum leaves \vprevOpt\,\% of beds colonized or
+infected against \vprevRisk\,\% for the risk ranking --- a carriage prevalence,
+not the infected prevalence of Figure~\ref{fig:scenarios}(a), which is smaller by
+about an order of magnitude --- because it spends early and lets the
+control decay as $t$ approaches $T$, where $\ell(T)=0$ removes any value from
+burden falling outside the horizon; its advantage is about accumulated burden
+over a fixed window, not about the state in which the hospital is left. And the uniform policy reduces
+antibiotic-exposed days from \vabxNone{} to \vabxUnif{} per 1000 patient-days
+whereas the optimum reaches only \vabxOpt,
+because the optimal solution does not treat antibiotic reduction as an end in
+itself but spends stewardship where exposure translates into acquisition; a
+policy judged on antibiotic consumption alone would score the uniform strategy
+higher while it captures only \vuniformVsOpt\,\% as much of the avoidable
+infected burden. Effort is not proportional to bed numbers: the four
+intensive care units hold \vicuBedShare\,\% of the beds and absorb
+\vuShareIcu\,\% of the stewardship and \vvShareIcu\,\% of the infection
+control, counted in patient-days. Measured against burden rather than beds the
+reading reverses, and it is worth saying so: those units carry
+\vicuBurdenShare\,\% of the infected patient-days under the optimum, so the
+stewardship they receive is if anything \emph{sub}-proportional to the burden
+they generate, while being four times their share of beds. The timing separates
+the instruments, infection control in
+intensive care peaking at $t=\vvPeakIcu$ and stewardship there at
+$t=\vuPeakIcu$, while outside intensive care both peak at $t=\vuPeakRest$ and
+$t=\vvPeakRest$ of a horizon of \vhorizon{} days. A static ranking reproduces the
+concentration but not the timing, which is where the remaining
+\vgainOptVsRisk\,\% is won.
+
+\subsection{An established epidemic, and the effect of noise}
+
+Two objections can be answered rather than argued away. The first is that the
+clinically common problem is to reduce an organism already established. From the
+endemic equilibrium, where the hospital carries \vendPatients{} colonized or
+infected patients, the optimum and the risk ranking keep their places
+(\vendRedOpt\,\% and \vendRedRisk\,\%) but the throughput ranking, at
+\vendRedThr\,\%, falls below the uniform policy at \vendRedUnif\,\%: ranking
+wards by how many patients they exchange helps while an outbreak is travelling
+and stops helping once it is everywhere.
+
+The second is that a deterministic model is a poor description of a system in
+which the relevant counts are small. We built a stochastic counterpart in which
+every transition of~\eqref{eq:model} becomes a Poisson channel with the same
+rate, integrated by tau-leaping in whole patients and with
+transfers drawn as whole circulations of the flow matrix so that each ward's
+census is conserved exactly; Appendix~\ref{sup:stochastic} gives the construction, shows that every
+marginal is exactly the one the event system prescribes, quantifies the single
+distortion the cycles introduce, and checks the scheme against the deterministic
+limit in population size and in leap step. We ran \vstoReps{} replicates of each
+policy from the endemic state, coupled by common random numbers: one array of
+uniforms per replicate, with every Poisson count \emph{and} every mover
+composition obtained from it by inverse transform, identically across policies.
+This brings
+the cross-policy correlation to between \vstoCorrMin{} and \vstoCorrMax. Coupling
+the counts alone is not enough: an earlier version that did so was underpowered
+against the closest comparator, as Appendix~\ref{sup:stochastic} records. The controls are applied open loop.
+
+Three things follow. The deterministic trajectory sits above the stochastic
+median by \vstoBias\,\% of itself --- a figure from these \vstoReps{} replicates,
+not from the size sweep, which reports a similar one at the same bed count from a
+different experiment --- because demographic noise permits local extinctions a
+mean-field model cannot represent~\cite{cooper1999}. Controlling at
+all is unambiguously worthwhile, the optimum beating no control in
+\vstoBeatsNone\,\% of paired replicates ($p=$~\vstoPNone{}). And the ordering among control policies survives
+in full, at \vstoBeatsUnif\,\% and \vstoBeatsThr\,\% of replicates against the
+uniform and throughput rankings and \vstoBeatsRisk\,\% against the risk ranking
+($p=$~\vstoPRisk); but the margin over the last is a size rather than a
+verdict. The paired advantage is \vstoMeanRisk{} infected days per 1000
+patient-days, with standard error \vstoSeRisk{} and a 95\,\% interval of
+\vstoCiLoRisk{} to \vstoCiHiRisk{} in those same units, which is
+\vstoCiPctLoRisk{} to \vstoCiPctHiRisk\,\% of the burden the optimum leaves. The
+deterministic gap between the two policies is \vstoDetGapRisk{} per 1000
+patient-days and lies just above that interval. The noisy hospital returns most but
+not quite all of the advantage the mean-field comparison promises, which is what
+one should expect of a control replayed open loop. Three further checks are reported in Appendix~\ref{sup:robust}: on the
+amplification factor; on \vrobustDraws{} randomized hospitals, where the optimum
+is best in \vrobustWins{}, one further draw having been discarded for a sweep
+that did not converge; and on the index case's placement.
+
+\section{Discussion}\label{sec:discussion}
+%=====================================================================
+
+Treating antibiotic exposure as amplified susceptibility rather than as a source
+of colonization preserves a disease-free state and hence a threshold; the
+transition matrix of the next-generation decomposition is an M-matrix by column
+diagonal dominance with no additional hypothesis, simply because $\nu_j$ is a
+column sum of $G$; flow balance buys a compact invariant region and the
+invariance of Corollary~\ref{cor:invariance}; and the combination yields a global
+stability result valid for every admissible initial condition, obtained from a
+monotonicity property of the exposed class in place of the structural
+sublinearity the standard arguments require.
+
+Three findings follow. Stewardship and infection control are not
+interchangeable: stewardship reaches the threshold only through the effective
+susceptible pool, so it cannot go below the floor $\Rz^{\infty}$, the
+reproduction number of the same hospital with nobody on antibiotics. That a floor
+exists is structural; whether it lies below one is a property of the transmission
+rates and not of the effort, and here it does not
+($\Rz^{\infty}=\vRzeroFloor$ against $\vRzeroHygiene$ for infection control
+alone). Patient transfers, next, reach the threshold only through heterogeneity,
+since they cannot shorten the clearance-weighted colonized residence time but
+only move it between wards; how much they move it, and in which direction,
+depends on what the comparison holds fixed, the two counterfactuals bracketing
+the effect at $\vdilution$ and $\vdilutionLos$ per cent, so the sign of the
+change is a property of the particular hospital rather than a general fact. And
+the optimal allocation is governed by the costates, which propagate along the
+reversed transfer graph, so effort goes where value accumulated downstream meets
+pressure present now, neither the most prevalent ward nor simply the most
+upstream one. Its practical form is a ranking a hospital can compute, the normalized
+sensitivity of $\Rz$ to infection control in each ward --- the dynamical
+importance of~\cite{restrepo2006} in the elasticity form standard in
+epidemiology~\cite{chitnis2008}, and a better predictor than
+centrality~\cite{bucur2020} --- which places \velastTopShare\,\% of the total
+on one intensive care unit.
+
+A fourth observation concerns what a deterministic policy comparison is worth.
+The ordering of the four policies is a property of the expected burden, and there
+is no reason a priori why it should survive at the scale of a real hospital.
+Replayed on a stochastic counterpart it does survive, in full; but not intact,
+since against the best static rule the advantage shrinks to
+\vstoCiPctLoRisk--\vstoCiPctHiRisk\,\% of the residual burden, below the
+deterministic prediction, with the optimum replayed open loop. Two of these
+conclusions are decided by margins of very different size: the stewardship floor
+lies above one by \vfloorMargin\,\% of itself, which is knife-edge, whereas
+maximal infection control crosses the threshold because $\Rz$ lies below
+$1/(1-\varepsilon)$ by \vhygieneMargin\,\%. The propositions are structural; the
+statements are properties of this calibration.
+
+Several limitations bound the conclusions. The closure by susceptible admissions
+excludes patients colonized on arrival, the dominant importation route for some
+organisms; including it removes the disease-free equilibrium and replaces the
+threshold question by a comparison of endemic levels. Three simplifications
+should be named rather than left to be discovered: cure returns an infected
+patient straight to the unexposed class, whereas most remain colonized after
+treatment; antibiotics are prescribed only to susceptible patients, although
+$\gamma_I$ is itself a treatment effect; and exposure is forgotten at
+acquisition, though it is known to prolong carriage. Each biases the model
+towards understating persistence. Healthcare workers and environmental
+contamination enter only through $\beta^C_i$ and $\beta^I_i$; uniqueness of the
+endemic equilibrium is proved only for a single ward, and its local stability
+rests on a numerical sweep; and $\sigma$ carries the widest uncertainty of any
+parameter here. Finally the hospital is synthetic, so the quantitative comparisons are an
+analysis of the model and not an evaluation of an institution; calibrating on the
+movement matrices now published for real hospitals~\cite{tahir2021,shapiro2020}
+is the obvious next step, alongside a proof of local stability of the endemic
+equilibrium for $n\ge2$ and the treatment of state constraints such as a cap on
+isolation rooms.
+
+
+%=====================================================================
+\appendices
+%=====================================================================
+
+The appendices collect the material the body states without developing: the
+proofs whose arguments are standard or routine, the single-ward analysis, the
+validation of the numerical scheme against the theory, and the sensitivity,
+robustness and stochastic experiments reported above in summary. The equations,
+hypotheses, notation and units of the body are used throughout without
+restatement, and every number is produced by \texttt{code/run\_all.py}.
+
+\section{Well-posedness and the disease-free equilibrium}\label{sup:wellposed}
+\subsection*{Proof of Theorem~\ref{thm:wellposed}}
+
+\begin{proof}
+The right-hand side $\Psi(\cdot;u,v)$ is a polynomial in $x$, hence locally
+Lipschitz, and $t\mapsto \Psi(x;u(t),v(t))$ is measurable and bounded on bounded
+sets for $(u,v)\in\mathcal{U}$. Carath\'{e}odory's theorem therefore gives a
+unique absolutely continuous solution on a maximal interval $[0,t_{\max})$.
+
+The vector field is quasi-positive on $\mathbb{R}^{4n}_{\ge0}$: whenever one
+coordinate vanishes and the others are nonnegative, the corresponding component
+of $\Psi$ is nonnegative. Indeed, if $S_i=0$ then~\eqref{eq:mS} reduces to
+$\dot S_i=\mu_i(A_i+C_i)+(\mu_i+\delta_I)I_i+(\eta+u_i)A_i+\gamma_CC_i
++\gamma_II_i+(GS)_i\ge0$, since every term subtracted in~\eqref{eq:mS} carries
+the factor $S_i$. If $A_i=0$ then $\dot A_i=\theta_iS_i+(GA)_i\ge0$; if $C_i=0$
+then $\dot C_i=\lambda_i(S_i+\sigma A_i)+(GC)_i\ge0$, the force of
+infection~\eqref{eq:foi} being nonnegative; and if $I_i=0$ then
+$\dot I_i=\alpha_CC_i+(GI)_i\ge0$. Hence $\mathbb{R}^{4n}_{\ge0}$ is positively
+invariant.
+
+Summing~\eqref{eq:mS}--\eqref{eq:mI} for a fixed $i$ and expanding
+$k_i(u_i)=\mu_i+\eta+u_i$, $a_i=\gamma_C+\mu_i+\alpha_C$ and
+$b_i=\gamma_I+\delta_I+\mu_i$, every local term cancels against exactly one
+other. The prescription and cessation terms pair as $\pm\theta_iS_i$ and
+$\pm(\eta+u_i)A_i$; the acquisition and progression terms as
+$-\lambda_iS_i-\sigma\lambda_iA_i+\lambda_i(S_i+\sigma A_i)$ and
+$\pm\alpha_CC_i$; and the exit terms as $\pm\gamma_CC_i$, $\pm\gamma_II_i$,
+$\pm\mu_iA_i$, $\pm\mu_iC_i$ and $\pm(\mu_i+\delta_I)I_i$, the positive member
+of each of the last five pairs being the compensating susceptible admission
+written into~\eqref{eq:mS}. There remains only the transfer contribution
+\[
+\sum_{j}g_{ij}N_j-\nu_iN_i=\sum_j\frac{\phi_{ij}}{\Nb_j}N_j-\frac{\tau_i}{\Nb_i}N_i,
+\]
+which vanishes on $\mathcal{D}$ by~\eqref{eq:balance} and~\eqref{eq:nu}, since
+$N_j=\Nb_j$ there. Hence $\dot N_i=0$ on $\mathcal{D}$ and $\mathcal{D}$ is
+positively invariant. Being a bounded closed subset of $\mathbb{R}^{4n}$ defined
+by linear equalities and inequalities, $\mathcal{D}$ is compact and convex, and
+the solution remains in a compact set, so $t_{\max}=+\infty$.
+\end{proof}
+
+\subsection*{Proof of Proposition~\ref{prop:dfe}}
+
+\begin{proof}
+Setting $C=I=0$ in~\eqref{eq:mC}--\eqref{eq:mI} gives $\dot C=\dot I=0$, so the
+equilibrium condition reduces to~\eqref{eq:mR} with $\lambda_i=0$, namely
+$\theta_iS_i-k_i(u^0_i)A_i+(GA)_i-\nu_iA_i=0$, together with the constraint
+$S_i=\Nb_i-A_i$ valid on $\mathcal{D}$. Substituting gives the linear system
+\begin{equation}\label{eq:dfe-linear}
+\bigl(\Delta(u^0)-G\bigr)A=\theta\odot\Nb.
+\end{equation}
+The matrix $\mathcal{M}=\Delta(u^0)-G$ has positive diagonal entries and
+nonpositive off-diagonal entries, and its $j$-th column sums to
+$\theta_j+k_j(u^0_j)+\nu_j-\sum_{i\ne j}g_{ij}=\theta_j+k_j(u^0_j)>0$
+by~\eqref{eq:nu}. A $Z$-matrix that is strictly column diagonally dominant with
+positive diagonal is a nonsingular M-matrix~\cite[Ch.~6]{berman1979}, so
+$\mathcal{M}^{-1}$ exists and $\mathcal{M}^{-1}\ge0$; since $G$ is irreducible,
+so is $\mathcal{M}$, and therefore $\mathcal{M}^{-1}>0$ entrywise. As
+$\theta\odot\Nb>0$, the unique solution of~\eqref{eq:dfe-linear} satisfies
+$A^0>0$.
+
+For the upper bound, observe that $(G\Nb)_i=\sum_j g_{ij}\Nb_j=\sum_j\phi_{ij}
+=\tau_i=\nu_i\Nb_i$, whence $\mathcal{M}\Nb=(\theta+k(u^0))\odot\Nb$.
+Subtracting~\eqref{eq:dfe-linear} gives
+$\mathcal{M}(\Nb-A^0)=k(u^0)\odot\Nb>0$, so $S^0=\Nb-A^0=
+\mathcal{M}^{-1}\bigl(k(u^0)\odot\Nb\bigr)>0$, which is the second identity
+in~\eqref{eq:dfe} and yields $A^0_i<\Nb_i$.
+\end{proof}
+
+
+\subsection*{Scope of the transfer term}
+
+
+\begin{remark}[Scope of the transfer term]\label{rem:importation}
+Transfers here move patients, not merely infectious pressure: a colonized
+patient leaving ward $j$ appears in the colonized class of ward $i$. Modelling
+importation instead as an additive term in the force of infection, as is
+sometimes done, double counts the source ward's size and cannot conserve
+occupancy. Admissions of patients already colonized on arrival from the
+community would replace the pure susceptible admission in~\eqref{eq:mS} by a
+mixture; this is epidemiologically meaningful but removes the disease-free
+equilibrium and turns the threshold question into an endemic-level question. We
+keep the closed formulation and return to this point in
+Section~\ref{sec:discussion}.
+\end{remark}
+
+
+\section{The threshold}\label{sup:threshold}
+\subsection*{Proof of Lemma~\ref{lem:Mmatrix}}
+
+\begin{proof}
+$V_C$ is a $Z$-matrix, and the sum of its $j$-th column equals
+$a_j+\nu_j-\sum_{i\neq j}g_{ij}=a_j>0$ by~\eqref{eq:nu}. Strict column diagonal
+dominance with positive diagonal entries makes $V_C$ a nonsingular M-matrix,
+hence $V_C^{-1}\ge0$~\cite[Ch.~6]{berman1979}; the same argument applies to
+$V_I$ with $b_j>0$. The matrix $V$ is block lower triangular with diagonal
+blocks $V_C$ and $V_I$, so it is nonsingular, and the displayed formula is
+checked by direct multiplication: the lower-left block of the product
+$V^{-1}V$ equals $\alpha_CV_I^{-1}V_C^{-1}V_C-\alpha_CV_I^{-1}=0$, and the
+three other blocks are immediate. Nonnegativity of the three blocks in~\eqref{eq:Vinv} is
+immediate.
+\end{proof}
+
+\subsection*{Proof of Proposition~\ref{prop:R0}}
+
+\begin{proof}
+By Lemma~\ref{lem:Mmatrix} and~\eqref{eq:FV},
+\[
+FV^{-1}=\begin{pmatrix}
+\Lambda_CV_C^{-1}+\alpha_C\Lambda_IV_I^{-1}V_C^{-1}&\Lambda_IV_I^{-1}\\
+0&0\end{pmatrix},
+\]
+whose spectrum is that of the upper-left block together with $n$ zeros, which
+gives~\eqref{eq:R0}. For $n=1$ the blocks are scalars, $V_C=a$ and $V_I=b$, and
+$A^0=\Nb\theta/(\theta+k)$ by~\eqref{eq:dfe}, whence~\eqref{eq:R0single}
+through~\eqref{eq:Theta}.
+\end{proof}
+
+\subsection*{Proof of Proposition~\ref{prop:redistribute}}
+
+\begin{proof}
+The proof of Lemma~\ref{lem:Mmatrix} shows that the $j$-th column of $V_C$ sums
+to $a_j$, that is $\mathbf 1^{\!\top}V_C=a^{\!\top}$; this uses only the
+definition~\eqref{eq:nu} of $\nu_j$ as a column sum of $G$, not the balance
+condition. Multiplying on the right by $V_C^{-1}$
+gives~\eqref{eq:redistribute}; the same computation with $b_j$ gives the second
+identity.
+\end{proof}
+\subsection*{Proof of Corollary~\ref{cor:invariance}}
+
+\begin{proof}
+Balance gives $(G\Nb\mathbf 1)_i=\nu_i\Nb$, so
+$\mathcal{M}(\Nb\mathbf 1)=(\theta+k)\Nb\mathbf 1$ and therefore
+$A^0=\mathcal{M}^{-1}(\theta\Nb\mathbf 1)=\frac{\theta}{\theta+k}\Nb\mathbf 1$,
+independently of $G$; hence $\Theta_i$ is ward-uniform and $G$-independent, and
+$\Lambda_C,\Lambda_I$ are scalar multiples of the identity, say
+$\kappa_C\mathbb{I}$ and $\kappa_I\mathbb{I}$. With $a_i\equiv a$ and
+$b_i\equiv b$, \eqref{eq:redistribute} says that $\mathbf 1^{\!\top}$ is a left
+eigenvector of $V_C^{-1}$ and of $V_I^{-1}$, with eigenvalues $1/a$ and $1/b$.
+Consequently
+$\mathbf 1^{\!\top}\mathcal{K}
+=\bigl(\kappa_C/a+\alpha_C\kappa_I/(ab)\bigr)\mathbf 1^{\!\top}$, where
+$\mathcal{K}$ is the matrix of~\eqref{eq:R0}. A nonnegative matrix with a
+strictly positive left eigenvector has that eigenvalue as its spectral radius,
+so $\Rz=\kappa_C/a+\alpha_C\kappa_I/(ab)$, in which $G$ does not appear.
+\end{proof}
+
+\subsection*{Proof of Proposition~\ref{prop:floor}}
+
+\begin{proof}
+By Proposition~\ref{prop:dfe}, $A^0(u^0)=\bigl(\Delta(u^0)-G\bigr)^{-1}
+(\theta\odot\Nb)$. Raising $u^0$ raises the diagonal of $\Delta(u^0)$ and leaves
+the off-diagonal entries unchanged, so the two nonsingular M-matrices satisfy
+$\Delta(u^0)-G\le\Delta(\tilde u^0)-G$ entrywise for $u^0\le\tilde u^0$, whence
+$\bigl(\Delta(\tilde u^0)-G\bigr)^{-1}\le\bigl(\Delta(u^0)-G\bigr)^{-1}$
+entrywise~\cite[Ch.~6]{berman1979}. Therefore $A^0$ decreases componentwise,
+and so does $\Theta=\Nb+(\sigma-1)A^0$ by~\eqref{eq:Theta}. The next-generation
+matrix~\eqref{eq:R0} depends on $u^0$ only through the factor
+$\operatorname{diag}(\Theta)$ and is entrywise nondecreasing in it, and the
+spectral radius of a nonnegative matrix is monotone for the entrywise order, so
+$\Rz$ is nonincreasing in $u^0$. As $\min_iu^0_i\to\infty$ the diagonal of
+$\Delta(u^0)$ diverges, so $A^0\to0$ and $\Theta\to\Nb$, which
+gives~\eqref{eq:floor} and the stated limit. The last sentence follows because
+$\Rz$ is continuous and nonincreasing with infimum $\Rz^{\infty}$.
+\end{proof}
+\subsection*{Strict monotonicity in Proposition~\ref{prop:floor}}
+
+\begin{proof}
+The monotonicity is strict when $\sigma>1$ and $G$ is irreducible. Let
+$J=\{i:1-\varepsilon v^0_i>0\}$, which is nonempty unless $\Rz=0$. The rows of
+$\mathcal{K}$ outside $J$ vanish, so $\rho(\mathcal{K})=\rho(\mathcal{K}_{JJ})$,
+and $\mathcal{K}_{JJ}$ is strictly positive because $V_C^{-1}>0$ by
+Lemma~\ref{lem:Mmatrix} and irreducibility. Raising any $u^0_i$ strictly
+increases the diagonal of $\Delta(u^0)$, hence strictly decreases
+$\mathcal{M}^{-1}$ and therefore $A^0$ entrywise; with $\sigma>1$ this strictly
+decreases every $\Theta_i$, hence every entry of $\mathcal{K}_{JJ}$, and the
+spectral radius of a strictly positive matrix is strictly monotone for the
+entrywise order. At $\sigma=1$ the same computation gives no movement at all,
+which is the degenerate case recorded in the statement.
+\end{proof}
+
+\subsection*{How $\Rz$ depends on $\sigma$}
+
+Two readings of the floor are worth recording. First, $\Rz^{\infty}$ is exactly
+the reproduction number of the same hospital with $\sigma=1$: it is what remains
+once the amplification of susceptibility is removed, and it does not depend on
+$\sigma$ at all. Stewardship acts on the threshold only by shrinking the
+amplified pool back towards $\Nb$, so whatever effort is spent it cannot remove
+the transmission that would occur with no antibiotic exposure. Second, the
+next-generation matrix is entrywise affine and nondecreasing in $\sigma$, since
+$\Theta_i=\Nb_i+(\sigma-1)A^0_i$ enters~\eqref{eq:R0} linearly and $A^0$ does not
+depend on $\sigma$, so $\Rz$ is nondecreasing in $\sigma$ with $\Rz^{\infty}$ at
+$\sigma=1$. The spectral radius of an affine family is not itself affine --- it
+is here only to the extent that $A^0_i/\Nb_i$ is ward-uniform, and that ratio
+runs from $\vabxFracLtc$ to $\vabxFracIcu$ per cent across this hospital --- so
+the near-linearity visible in Section~\ref{sec:numerics} is a numerical property
+of this network and not a consequence of the proposition.
+
+
+
+\subsection*{Quantitative form of Remark~\ref{rem:dilution}}
+
+The remark states the mechanism; the measurements behind it are these.
+
+The entry $(V_C^{-1})_{ij}$ is the expected time a patient colonized in ward $j$
+spends colonized in ward $i$, so Proposition~\ref{prop:redistribute} says that
+the \emph{clearance-weighted} total of that time is invariant under the transfer
+matrix: it is the statement that the patient leaves the colonized state with
+probability one. The unweighted total is not invariant, and it is worth being
+careful here, because $a_i$ contains the discharge rate $\mu_i$: moving a
+patient from a long-stay ward to a fast-turnover one does shorten the time the
+hospital carries the organism. On the network of Section~\ref{sec:numerics} the
+largest column total of $V_C^{-1}$ falls from $\vresidenceBase$ days at the
+calibrated transfer intensity to $\vresidenceScaled$ days when every flow is
+multiplied by twenty, while \eqref{eq:redistribute} holds to \vresolventDev
+throughout.
+
+Corollary~\ref{cor:invariance} identifies the channels, and it is worth stating
+the criterion on the primitive data rather than on $\Theta$, which is itself a
+function of $G$ through the disease-free equilibrium and so cannot serve as a
+hypothesis in a statement that compares two transfer matrices. What the
+corollary assumes is ward-uniformity of $\Nb_i$, $\mu_i$, $\theta_i$,
+$\beta^C_i$, $\beta^I_i$, $u^0_i$ and $v^0_i$; these are data, they do not move
+with $G$, and under them $a_i$, $b_i$, $\Theta_i$ and the two intensities
+$(1-\varepsilon v^0_i)\Theta_i\beta^C_i/\Nb_i$ and
+$(1-\varepsilon v^0_i)\Theta_i\beta^I_i/\Nb_i$ come out ward-independent at
+every $G$ at once. Transfers then act through heterogeneity in \emph{any} of the
+four derived quantities. Heterogeneity of the
+clearance rates alone is enough to make transfers matter: a hospital with
+uniform transmission intensities but lengths of stay ranging over a factor of
+\vhetLosRatio{} has its $\Rz$ move from \vhetNoTransfer{} to \vhetTransfer{}
+when transfers are switched on at fixed discharge rates, and to
+\vhetTransferLos{} when the ward stay is held fixed instead --- a fall of
+\vhetDrop\,\% one way and a rise of \vhetRiseLos\,\% the other. The channel is
+real in both readings; its sign is not intrinsic. Which direction the
+effect takes is not automatic --- transfers redistribute antibiotic-exposed
+patients too, hence $\Theta$, and the two channels can oppose each other, as
+they do in patch models more broadly~\cite{gao2020}. Section~\ref{sec:numerics}
+measures both on this hospital, and shows that the answer also depends on what
+one holds fixed while switching the transfers off. What transfers create,
+whenever $\Rz>1$ and the graph is irreducible, is coupling: by
+Theorem~\ref{thm:persistence} the persistence is uniform across all wards at
+once, so a ward whose own reproduction number is below one is held above zero
+prevalence by its neighbours.
+
+
+
+\section{Stability and persistence}\label{sup:stability}
+\subsection*{Proof of Proposition~\ref{prop:las}}
+
+\begin{proof}
+The decomposition~\eqref{eq:FV} satisfies the hypotheses of
+\cite[Thm.~2]{vandendriessche2002}: $F\ge0$, $V$ is a nonsingular M-matrix by
+Lemma~\ref{lem:Mmatrix}, the disease-free subsystem
+$(S,A)\mapsto(\dot S,\dot A)|_{y=0}$ has the globally asymptotically stable
+equilibrium $(S^0,A^0)$ --- it is the linear system
+$\dot A=-\mathcal{M}A+\theta\odot\Nb$ with $-\mathcal{M}$ Metzler and Hurwitz by
+Proposition~\ref{prop:dfe}, and $S=\Nb-A$ --- and the entries of $F$ vanish
+outside the infected compartments. The equivalence between the sign of
+$s(F-V)$ and that of $\rho(FV^{-1})-1$ is~\cite[Thm.~2]{vandendriessche2002}.
+\end{proof}
+
+\subsection*{The uninfected classes in Theorem~\ref{thm:gas}}
+
+\begin{proof}[Conclusions 2 and 3]
+It remains to identify the limit of the uninfected classes, and here the
+stewardship hypothesis matters. By~\eqref{eq:z},
+$\dot z=-\mathcal{M}z+f$ with
+$f=-\theta\odot(C+I)-\sigma\lambda\odot A-(u-u^0)\odot A$. The first two terms
+are $O(\|y\|)$ and vanish exponentially, but the third is not: it is of order
+$\Nb$ and survives as $y\to0$.
+
+Assume now $u(t)\equiv u^0$, so that the third term is absent and
+$\|f(t)\|\le c\|y(t)\|$. Variation of constants applied to $\dot
+z=-\mathcal{M}z+f$, together with $\|e^{-\mathcal{M}t}\|_\infty\le\kappa
+e^{-\varrho t}$, gives the two-sided bound
+\[
+|z(t)|\le\kappa e^{-\varrho t}|z(0)|
++c\kappa\!\int_0^t\!e^{-\varrho(t-s)}\|y(s)\|_1\,ds,
+\]
+whence $z(t)\to0$, that is $A(t)\to A^0$ and $S=\Nb-A-C-I\to S^0$. Combined
+with~\eqref{eq:gasdecay} the same bound controls the whole deviation from the
+equilibrium by its initial size, uniformly over the admissible $v(\cdot)$, which
+is Lyapunov stability. When both controls are held constant the system is
+autonomous and Proposition~\ref{prop:las} supplies local asymptotic stability,
+so global attractivity upgrades to global asymptotic stability.
+
+Nothing of the sort holds when the applied stewardship genuinely exceeds the
+reference level. At the point $(S^0,A^0,0,0)$ with a control $u$, the exposed
+equation reads $\dot A=-(u-u^0)\odot A^0$, and $A^0>0$ strictly by
+Proposition~\ref{prop:dfe}, so that point is not an equilibrium of the
+controlled system as soon as $u_i>u^0_i$ on a set of positive measure. The
+displacement is not small: on the hospital of Section~\ref{sec:numerics},
+$\max_i|A^0_i(0)-A^0_i(u^{\max})|=\vdfeShift$ patients. This is why the second
+and third conclusions are stated at fixed stewardship, while the
+first~\eqref{eq:gasdecay}, which is the epidemiologically relevant one, is not.
+\end{proof}
+
+
+\subsection*{Proof of Theorem~\ref{thm:persistence}}
+
+\begin{proof}
+The semiflow $\Phi_t$ generated by~\eqref{eq:model} on the compact set
+$\mathcal{D}$ is continuous and point dissipative, and it has a compact global
+attractor. We first check that $\mathcal{D}_0$ is positively
+invariant. Put $Y_i=C_i+I_i$ and add~\eqref{eq:mC} to~\eqref{eq:mI}:
+\[
+\begin{aligned}
+\dot Y_i&=\lambda_i(S_i+\sigma A_i)-(\gamma_C+\mu_i)C_i\\
+&\quad -(\gamma_I+\delta_I+\mu_i)I_i+(GY)_i-\nu_iY_i\\
+&\ \ge\ -(c_i+\nu_i)Y_i+(GY)_i,
+\end{aligned}
+\]
+with $c_i=\max\{\gamma_C+\mu_i,\ \gamma_I+\delta_I+\mu_i\}$, the discarded
+term $\lambda_i(S_i+\sigma A_i)$ being nonnegative. The comparison matrix
+$G-\operatorname{diag}(c_i+\nu_i)$ is Metzler and irreducible, so its
+exponential is entrywise strictly positive for every $t>0$. If
+$x^0\in\mathcal{D}_0$ then $Y(0)\ge0$ and $Y(0)\neq0$, hence $Y(t)>0$
+componentwise for every $t>0$: after an arbitrarily short time every ward
+carries colonized or infected patients. Thus $\mathcal{D}_0$ is positively
+invariant, and so is $\partial\mathcal{D}_0=\{x\in\mathcal{D}:y=0\}$.
+
+On $\partial\mathcal{D}_0$ the dynamics reduce to the affine system
+$\dot A=-\mathcal{M}A+\theta\odot\Nb$, $S=\Nb-A$, whose unique equilibrium
+$(S^0,A^0)$ is globally asymptotically stable in $\partial\mathcal{D}_0$,
+because $-\mathcal{M}$ is Metzler and Hurwitz as noted in the proof of
+Proposition~\ref{prop:las}. Therefore
+$\bigcup_{x\in\partial\mathcal{D}_0}\omega(x)=\{E_0\}$ with $E_0$ the
+disease-free equilibrium, which is acyclic, being a single point; that it is
+also isolated in $\mathcal{D}$ is checked two paragraphs below.
+
+
+It remains to prove $W^s(E_0)\cap\mathcal{D}_0=\emptyset$, where $W^s$ denotes
+the stable set. Suppose, for contradiction, that some solution with
+$x^0\in\mathcal{D}_0$ satisfies $x(t)\to E_0$. Fix $\epsilon_1>0$. For $t$
+large, $S_i(t)+\sigma A_i(t)\ge\Theta_i-\epsilon_1$ and
+therefore, from~\eqref{eq:mC}--\eqref{eq:mI},
+$\dot y\ge(F_{\epsilon_1}-V)y$, where $F_{\epsilon_1}$ is obtained from $F$ by
+replacing $\Theta_i$ with $\Theta_i-\epsilon_1$. Since $\Rz>1$ we have
+$s(F-V)>0$ by Proposition~\ref{prop:las}, and $\epsilon_1\mapsto
+s(F_{\epsilon_1}-V)$ is continuous, so $s(F_{\epsilon_1}-V)>0$ for
+$\epsilon_1$ small. The matrix $F_{\epsilon_1}-V$ is Metzler and irreducible. Its digraph carries
+the transfer edges of $G$ on both the colonized and the infected blocks, since
+$-G$ appears in $V_C$ and in $V_I$ alike, together with the edges $C_i\to I_i$
+through $\alpha_C>0$; and it carries at least one edge $I_j\to C_j$, through the
+$j$-th diagonal entry of $\Lambda_I$, for any $j$ with $\varepsilon v^0_j<1$.
+Such a $j$ exists, because $\varepsilon v^0_i=1$ in every ward would make $F$
+vanish and hence $\Rz=0$, contrary to $\Rz>1$. One such edge suffices: $G$ being
+irreducible, every ward is reachable from every other within each block, so a
+single crossing from the infected block back to the colonized one closes the
+graph. On the calibrated hospital this is not a delicate matter --- driving
+nineteen of the twenty wards to $\varepsilon v^0_i=1$ leaves $F_{\epsilon_1}-V$
+irreducible, and only the twentieth breaks it, at which point $\Rz=0$. Its left Perron vector
+$\varpi$ is therefore strictly positive, and
+$\varpi^{\!\top}y(t)\ge e^{s(F_{\epsilon_1}-V)(t-t_1)}\,
+\varpi^{\!\top}y(t_1)$ grows without bound as soon as $y(t_1)\ne0$, which
+holds because $Y(t_1)>0$. This contradicts $y(t)\to0$.
+
+The same estimate yields the isolatedness of $E_0$ in $\mathcal{D}$, which is a
+statement about complete orbits and does not follow from the one just proved
+about forward ones. It takes two steps. Fix $\epsilon_1>0$ so small that
+$\varkappa:=s(F_{\epsilon_1}-V)>0$, which is possible by the continuity argument just
+given --- $\varkappa$ is a spectral abscissa; the model's end-of-course rate $\eta$ and
+the transmission constant $\chi$ of Appendix~\ref{sup:single} are unrelated to it --- and let
+$\mathcal{N}=\{x\in\mathcal{D}:\|x-E_0\|<\delta\}$ with $\delta$ small
+enough that $S_i+\sigma A_i\ge\Theta_i-\epsilon_1$ throughout $\mathcal{N}$.
+Let $\mathcal{I}\subset\mathcal{N}$ be invariant. If some $x\in\mathcal{I}$
+had $y\neq0$, the complete orbit through $x$ would remain in $\mathcal{N}$, so
+$\varpi^{\!\top}y$ would satisfy
+$\varpi^{\!\top}y(t)\ge e^{\varkappa(t-s)}\varpi^{\!\top}y(s)$ for all
+$t\ge s$ along it, with $\varpi$ the strictly positive left Perron vector
+of $F_{\epsilon_1}-V$; this is unbounded, whereas $\mathcal{N}\subset\mathcal{D}$ is
+bounded. Hence $\mathcal{I}\subset\partial\mathcal{D}_0$. On
+$\partial\mathcal{D}_0$ the dynamics are the affine system
+$\dot A=-\mathcal{M}A+\theta\odot\Nb$ with $-\mathcal{M}$ Hurwitz, whose
+only complete bounded orbit is its equilibrium, since any other backward orbit
+grows like $e^{|s(-\mathcal{M})|\,|t|}$ as $t\to-\infty$. Therefore
+$\mathcal{I}=\{E_0\}$, and $E_0$ is isolated.
+
+The three hypotheses of the standard persistence theorem --- a compact global
+attractor, an isolated acyclic covering of the maximal invariant set of the
+boundary, and a boundary equilibrium whose stable set misses the interior ---
+are thus satisfied, so $\Phi_t$ is uniformly persistent
+\cite{smiththieme2011,zhao2003}. A uniformly persistent semiflow with a compact
+global attractor on a closed convex set has an equilibrium in $\mathcal{D}_0$
+\cite{zhao2003}, which is the
+announced endemic equilibrium. Its components are positive. The infected block
+of the equilibrium relations reads $V_II^*=\alpha_CC^*$, and $V_I^{-1}>0$ by
+Lemma~\ref{lem:Mmatrix} together with the irreducibility of $G$, so $C^*=0$
+would force $I^*=0$ and hence $Y^*=0$, which is excluded in $\mathcal{D}_0$;
+therefore $C^*\neq0$ and $I^*=\alpha_CV_I^{-1}C^*>0$. The colonized block reads
+$V_CC^*=\bigl(\lambda_i(S^*_i+\sigma A^*_i)\bigr)_i$, and this right-hand side
+is nonzero: if $S^*_i=A^*_i=0$ for some $i$ then $C^*_i+I^*_i=\Nb_i>0$, and the
+first equation of~\eqref{eq:model} gives
+$\dot S_i\ge\mu_i C^*_i+(\mu_i+\delta_I)I^*_i>0$, contradicting equilibrium;
+so $S^*_i+\sigma A^*_i>0$ for every $i$. As for $\lambda$, the set
+$J=\{i:1-\varepsilon v^0_i>0\}$ is nonempty, since otherwise $F=0$ and
+$\Rz=0$; and for $i\in J$ one has
+$\lambda_i\ge(1-\varepsilon v^0_i)\beta^I_iI^*_i/\Nb_i>0$ because $I^*>0$
+componentwise. Hence the right-hand side is nonzero and
+$C^*=V_C^{-1}(\cdot)>0$ as well.
+\end{proof}
+
+
+\section{Optimal control}\label{sup:control}
+\subsection*{Proof of Proposition~\ref{prop:existence}}
+
+\begin{proof}
+The admissible set is nonempty, and by Theorem~\ref{thm:wellposed} every
+admissible control produces a trajectory in the compact set $\mathcal{D}$, so
+the set of admissible state-control pairs is nonempty and the states are
+uniformly bounded. The control set $\prod_i[0,u_i^{\max}]\times[0,1]^n$ is
+compact and convex. The right-hand side of~\eqref{eq:model} is affine in
+$(u,v)$: $u_i$ multiplies $A_i$ linearly in~\eqref{eq:mS}--\eqref{eq:mR}, and
+$v_i$ enters only through the factor $1-\varepsilon v_i$ of~\eqref{eq:foi}. The
+integrand of~\eqref{eq:cost} is continuous, and convex in $(u,v)$ since $b^u_i>0$
+and $b^v_i>0$. Consequently, for each $x$ the extended velocity set
+$\{(\Psi(x;u,v),\ell)\,:\,\ell\ge L(x,u,v)\}$, with $L$ the integrand
+of~\eqref{eq:cost}, is convex and compact, which is the Filippov--Cesari
+condition. No state constraint has to be imposed, since $\mathcal{D}$ is
+invariant by Theorem~\ref{thm:wellposed}. Existence then follows from the
+Filippov--Cesari existence theorem
+\cite{cesari1983,fleming1975}, in the form used for biological control problems
+in~\cite{lenhart2007}.
+\end{proof}
+
+\subsection*{Proof of Theorem~\ref{thm:pmp}}
+
+\begin{proof}
+The state equation has a right-hand side that is continuously differentiable in
+$x$ and affine in $(u,v)$, the running cost is continuously differentiable, and
+the trajectory remains in the compact set $\mathcal{D}$; Pontryagin's maximum
+principle~\cite{pontryagin1962}, in the form stated for problems with bounded
+measurable controls in~\cite{fleming1975}, therefore applies and provides an
+absolutely continuous costate with $\dot\ell=-\partial\mathcal{H}/\partial x$
+and $\ell(T)=0$, the terminal cost being absent from~\eqref{eq:cost}. The
+multiplier may be taken normal, and~\eqref{eq:hamiltonian} is written with the
+coefficient of the running cost already set to one: the terminal state is free
+and~\eqref{eq:ocp} carries no terminal cost and no endpoint constraint, so the
+abnormal case, in which the cost multiplier vanishes and the transversality
+condition forces $\ell(T)=0$ as well, would leave the whole multiplier zero,
+which the maximum principle excludes. The absence of state constraints, noted in
+the proof of Proposition~\ref{prop:existence}, removes a second and independent
+source of abnormality but does not by itself deliver normality.
+
+We compute the four blocks. The variable $S_i$ appears in $\dot S_i$ with
+coefficient $-(\theta_i+\lambda_i+\nu_i)$, in $\dot A_i$ with coefficient
+$\theta_i$, in $\dot C_i$ with coefficient $\lambda_i$, and in $\dot S_k$ for
+$k\ne i$ with coefficient $g_{ki}$. Hence
+\[
+\frac{\partial\mathcal{H}}{\partial S_i}
+=-(\theta_i+\lambda_i+\nu_i)\ell^S_i+\theta_i\ell^A_i+\lambda_i\ell^C_i
++\sum_{k\ne i}g_{ki}\ell^S_k,
+\]
+which gives the first line of~\eqref{eq:adjoint} after changing sign and
+recognizing $\sum_kg_{ki}\ell^S_k=(G^{\!\top}\ell^S)_i$. The second line follows
+identically, $A_i$ appearing in $\dot S_i$ with coefficient
+$\mu_i+\eta+u^*_i=k_i(u^*_i)$, in $\dot A_i$ with coefficient
+$-(k_i(u^*_i)+\nu_i+\sigma\lambda_i)$ and in $\dot C_i$ with coefficient
+$\sigma\lambda_i$.
+
+For the third line, note that $C_i$ influences the force of infection of ward
+$i$ only, since~\eqref{eq:foi} is local: $\partial\lambda_i/\partial C_i
+=(1-\varepsilon v^*_i)\beta^C_i/\Nb_i$ and $\partial\lambda_k/\partial C_i=0$
+for $k\ne i$. Collecting the terms in which $C_i$ occurs,
+\[
+\begin{aligned}
+\frac{\partial\mathcal{H}}{\partial C_i}&=w_C+(\mu_i+\gamma_C)\ell^S_i
+-(a_i+\nu_i)\ell^C_i\\
+&\quad +\alpha_C\ell^I_i+(G^{\!\top}\ell^C)_i\\
+&\quad +\frac{\partial\lambda_i}{\partial C_i}
+\Bigl[-\ell^S_iS_i-\sigma\ell^A_iA_i\\
+&\qquad\qquad +\ell^C_i(S_i+\sigma A_i)\Bigr],
+\end{aligned}
+\]
+and the bracket is exactly $\Pi_i$ as defined in~\eqref{eq:Delta}. The
+fourth line is obtained in the same way, $I_i$ contributing
+$\mu_i+\delta_I+\gamma_I$ to $\dot S_i$ and
+$\partial\lambda_i/\partial I_i=(1-\varepsilon v^*_i)\beta^I_i/\Nb_i$.
+
+For the controls, the terms of $\mathcal{H}$ containing $u_i$ are
+$\tfrac{b^u_i}{2}u_i^2+u_iA_i(\ell^S_i-\ell^A_i)$, whence
+$\partial\mathcal{H}/\partial u_i=b^u_iu_i+(\ell^S_i-\ell^A_i)A_i$ and
+$\partial^2\mathcal{H}/\partial u_i^2=b^u_i>0$; the unconstrained minimizer is
+$(\ell^A_i-\ell^S_i)A_i/b^u_i$ and~\eqref{eq:ustar} is its projection on
+$[0,u_i^{\max}]$. The terms containing $v_i$ are
+$\tfrac{b^v_i}{2}v_i^2+(1-\varepsilon v_i)\Phi_i\Pi_i$ with
+$\Phi_i=(\beta^C_iC_i+\beta^I_iI_i)/\Nb_i$ the uncontrolled force of infection,
+so $\partial\mathcal{H}/\partial v_i=b^v_iv_i-\varepsilon\Phi_i\Pi_i$ and
+$\partial^2\mathcal{H}/\partial v_i^2=b^v_i>0$, giving~\eqref{eq:vstar}. Strict
+convexity in each variable makes the pointwise minimizers unique.
+\end{proof}
+
+\subsection*{The reversed-graph reading in the literature}
+
+Remark~\ref{rem:reversed} states the structure and cites the paper that matters;
+this is the fuller attribution. That the adjoint of a linear transport
+operator is its transpose is elementary, and the epidemiological consequence has
+been drawn before: Rowthorn, Laxminarayan and Gilligan~\cite{rowthorn2009} show,
+for two coupled regions, that the optimal allocation of a fixed treatment budget
+can put effort in the \emph{less} infected region, because what is bought there
+is the prevention of future export; and Kelly \emph{et al.}~\cite{kelly2016} find
+optimal effort tracking upstream--downstream position in a directed network. Both
+are read here as instances of the same adjoint structure.
+
+What the present formulas add is the precise trade-off, which neither paper makes
+explicit for a two-instrument problem: by~\eqref{eq:vstar}, $v^*_i$ is
+proportional to the \emph{product} of $\Pi_i$ and the current force of infection,
+so a ward with high downstream value but no present pressure receives nothing,
+and so does a ward with pressure but no downstream value. That product is why the
+allocation is neither the prevalence ranking nor the upstream ranking, and why a
+static rule can reproduce its concentration but not its timing.
+
+\section{The single-ward model}\label{sup:single}
+
+
+For $n=1$ the endemic equilibrium can be described completely, and the
+bifurcation at $\Rz=1$ can be shown to be forward. This matters for practice: a
+backward bifurcation would mean that reducing $\Rz$ below one does not suffice
+to eliminate the organism.
+
+\begin{theorem}[Single ward]\label{thm:single}
+Let $n=1$, $G=0$, $\nu=0$, $\sigma\ge1$ and $v^0=0$ --- the single-ward case
+falls outside the standing irreducibility assumption, which is vacuous here --- and write
+$\chi=(\beta^C+\alpha_C\beta^I/b)/\Nb$, $\omega=1+\alpha_C/b$ and
+$k=\eta+u^0+\mu$. If $\Rz\le1$ the only equilibrium in $\mathcal{D}$ is the
+disease-free one. If $\Rz>1$ there is exactly one endemic equilibrium; its
+colonized component is the unique root in $(0,\Nb/\omega)$ of
+\begin{equation}\label{eq:scalar}
+g(C)=\frac{a}{\chi},\qquad
+g(C)=\bigl(\Nb-\omega C\bigr)\,
+\frac{k+\sigma\theta+\sigma\chi C}{k+\theta+\sigma\chi C},
+\end{equation}
+and the remaining components are
+$I^*=\alpha_CC^*/b$,
+$S^*=(\Nb-\omega C^*)(k+\sigma\chi C^*)/(k+\theta+\sigma\chi C^*)$ and
+$A^*=\Nb-\omega C^*-S^*$. Moreover $C^*\to0$ as $\Rz\downarrow1$, so the
+bifurcation at $\Rz=1$ is forward and no backward bifurcation occurs. The
+conclusion is obtained here by monotonicity, without the centre-manifold
+computation of~\cite{castillochavez2004}.
+\end{theorem}
+
+\begin{proof}
+At an equilibrium with $C>0$, equation~\eqref{eq:mI} gives $I=\alpha_CC/b$, so
+the force of infection is $\lambda=\chi C$ with $\chi$ as defined, and
+$S+A=\Nb-C-I=\Nb-\omega C$, which requires $C<\Nb/\omega$.
+Equation~\eqref{eq:mC} gives $\lambda(S+\sigma A)=aC$, that is
+\begin{equation}\label{eq:key}
+S+\sigma A=\frac{a}{\chi},
+\end{equation}
+a relation independent of $C$. Equation~\eqref{eq:mR} gives
+$\theta S=(k+\sigma\chi C)A$, hence
+\[
+\begin{gathered}
+S=(\Nb-\omega C)\frac{k+\sigma\chi C}{k+\theta+\sigma\chi C},\\
+A=(\Nb-\omega C)\frac{\theta}{k+\theta+\sigma\chi C},
+\end{gathered}
+\]
+and substituting into~\eqref{eq:key} shows that $C$ must
+solve~\eqref{eq:scalar}.
+
+The function $g$ is the product of two positive functions on
+$[0,\Nb/\omega)$. The first, $C\mapsto\Nb-\omega C$, is affine and strictly
+decreasing. The second is
+\[
+h(C)=\frac{k+\sigma\theta+\sigma\chi C}{k+\theta+\sigma\chi C}
+=1+\frac{(\sigma-1)\theta}{k+\theta+\sigma\chi C},
+\]
+which is nonincreasing for $\sigma\ge1$ and strictly decreasing for $\sigma>1$.
+Hence $g$ is strictly decreasing on $[0,\Nb/\omega)$, with
+$g(\Nb/\omega)=0$ and, by~\eqref{eq:Theta} and~\eqref{eq:R0single},
+\[
+g(0)=\Nb\,\frac{k+\sigma\theta}{k+\theta}=\Theta=\frac{a\Rz}{\chi}.
+\]
+Therefore $g(C)=a/\chi$ has a solution in $(0,\Nb/\omega)$ if and only if
+$g(0)>a/\chi$, that is if and only if $\Rz>1$, and this solution is unique
+because $g$ is strictly monotone. When $\Rz\le1$, $g(C)<a/\chi$ for every
+$C>0$, so no endemic equilibrium exists. Finally, the branch emerges continuously from the disease-free equilibrium,
+with an explicit bound. Since $h$ is nonincreasing, $g(C)\le(\Nb-\omega C)h(0)$
+while $g(0)=\Nb h(0)$, so dividing the endemic relation $g(C^*)=a/\chi$ by
+$g(0)=a\Rz/\chi$ gives
+\[
+\begin{gathered}
+\frac{1}{\Rz}=\frac{g(C^*)}{g(0)}\le1-\frac{\omega C^*}{\Nb},
+\quad\text{that is}\\
+0<C^*\le\frac{\Nb}{\omega}\Bigl(1-\frac{1}{\Rz}\Bigr).
+\end{gathered}
+\]
+This holds for every parameter set with $\Rz>1$, so $C^*\to0$ as
+$\Rz\downarrow1$ along any path of parameters keeping $\Nb/\omega$ bounded.
+The endemic branch is therefore supercritical: it exists only for $\Rz>1$ and
+emerges from the disease-free equilibrium with vanishing amplitude, so no
+backward bifurcation occurs. The monotonicity of $h$ is what does the work, and
+it is a consequence of $\sigma\ge1$: with \emph{reduced} susceptibility in the
+second class, the same two-class structure is exactly the one that produces
+multiple endemic states~\cite{kribszaleta2000}. Amplification, not partition
+into two susceptible classes, is what excludes them here.
+\end{proof}
+
+\begin{remark}[General networks]
+Uniqueness for $n\ge2$ does not follow from the same argument, because
+relation~\eqref{eq:key} becomes a coupled system whose right-hand side is not
+monotone in each variable separately. On the network of
+Section~\ref{sec:numerics} the long-time state is independent of the initial
+condition over a wide range of seedings, which is consistent with a single
+endemic attractor, but that is one network and we do not claim uniqueness in
+general; the graph-theoretic Lyapunov construction of~\cite{lishuai2010} is the
+natural tool for the obstruction described here.
+\end{remark}
+
+
+%=====================================================================
+
+
+\section{Validation of the numerical scheme against the theory}\label{sup:validation}
+
+Quantities are reported in the units fixed in Section~\ref{sec:units}: cumulative burdens per 1000 patient-days at risk, head-counts as a
+percentage of occupied beds, control effort as a fraction of its cap. The
+convergence and conservation diagnostics below are relative errors and are
+dimensionless as they stand.
+
+The integrator is the classical fourth-order Runge--Kutta
+scheme~\cite[Ch.~II]{hairer1993}.
+
+
+Before comparing strategies we check that the numerical solution reproduces the
+results proved above. Ward occupancy is conserved to \vmassDefect{} in relative
+terms over the whole horizon, which is the arithmetic floor for the scheme and
+confirms the flow balance~\eqref{eq:balance}. Halving the time step four times, and fitting on the
+part of the refinement sequence that has not yet saturated at rounding level,
+gives an observed convergence order of $\vrkOrder$ and a final error of
+\vrkError{} patients at $\Delta t=\vdtStep$, consistent with the fourth-order
+scheme (Figure~\ref{fig:validation}(a)).
+
+The next-generation splitting is checked against the implemented dynamics. It
+would prove nothing to compare the sign of $\Rz-1$ with the sign of $s(F-V)$,
+since for $F\ge0$ and $V$ a nonsingular M-matrix that equivalence is a theorem
+about matrices and holds whatever the model. The question at risk is whether
+$F-V$ really is the linearization of the right-hand side at the disease-free
+equilibrium, so we compute the numerical Jacobian of the implemented vector
+field at that point and extract its colonized-infected block. Over
+$\vjacTrials$ randomized parameter sets the two matrices agree to
+\vjacDev{} in relative entrywise terms, and their spectral abscissas to
+\vjacAbscissa{} day$^{-1}$. Scaling the transmission rates down to
+$\Rz=\vRzeroSub$ and starting from a seeded state, the infection load decays
+exponentially, and the rate must approach the linear rate
+$-s(F-V)=\vdecayTheory$ day$^{-1}$ once the trajectory has entered the regime
+where the linearization governs it. It does: fitted on $(60,180]$ days the rate
+is $\vdecayEarly$ day$^{-1}$, a factor $\vdecayRatioEarly$ above the linear
+value, and fitted on $(800,1600]$ it is $\vdecayLate$, a factor
+$\vdecayRatioLate$ (Figure~\ref{fig:validation}(b)). The early excess is a
+transient, not a prediction of the theory, and we report the late window because
+it is the sharper test.
+
+The bifurcation structure is checked on the full network by continuation in the
+transmission scale, run in both directions. A continuation started from a light
+seed cannot by itself exclude hysteresis, since a subcritical trajectory decays
+to zero whether or not a high endemic branch exists; we therefore repeat every
+point from a hospital in which $60\,\%$ of every ward is already colonized. The
+two branches coincide to \vbifGap{} in prevalence over the whole range
+(Figure~\ref{fig:threshold}(c)), and all $\vbifNsub$ subcritical points reach
+\vbifHighSub{} from the heavily colonized start, so no upper branch exists below
+the threshold. The long-time prevalence is numerically zero for $\Rz<1$ ---
+$\vbifPrevAtOne$\,\% of beds at the closest point --- and grows continuously
+from zero above it, reaching $\vbifPrevMax$\,\% at the upper end. For a single intensive care unit, the closed
+form~\eqref{eq:scalar} gives $C^*=\veeFormula$ patients while long-time
+integration of the same ward gives $\veeSim$, a relative discrepancy of
+\veeError{}. Local asymptotic stability of that equilibrium, which
+Theorem~\ref{thm:single} does not assert, was tested on $\veeTested$ random
+supercritical parameter sets: the leading nontrivial eigenvalue of the Jacobian
+was negative in all $\veeStable$ of them, the least stable being
+\veeWorstEig{} day$^{-1}$. Uniqueness of the endemic equilibrium is not proved
+for $n\ge2$, but on the twenty-ward network the long-time state does not depend
+on where one starts: integrating to $4000$ days from $\vnetUniqueRuns$ initial
+conditions, ranging from a trace of colonization to $80\,\%$ of every ward,
+gives terminal ward-level burdens agreeing to \vnetUniqueSpread{} patients, at a
+prevalence of $\vnetUniquePrev$\,\% of beds.
+
+Finally, the optimality of the computed control. The forward--backward sweep
+converged in $\vsweepIters$ iterations (Figure~\ref{fig:validation}(c)). We do
+not test optimality by perturbing the control at random: with
+$2n(N_t+1)$ degrees of freedom, the second-order cost increase of an isotropic
+perturbation swamps the first-order term, so such a test raises the cost for
+\emph{any} control and certifies nothing. We report instead two quantities that
+do discriminate. The pointwise Hamiltonian-minimization residual, that is the
+distance between the computed control and the minimizer
+of~\eqref{eq:hamiltonian} along the computed trajectory, is \vhamResU{} for
+$u^*$ and \vhamResV{} for $v^*$. A directed variation is more
+informative still. Rescaling the whole control by $1+s$ raises the cost by
+$\vdJup$ at $s=+0.01$ and by $\vdJupBig$ at $s=+0.10$, a ratio of
+$\vquadUp$ against the $100$ expected of a purely quadratic response: upward,
+the computed control sits at the bottom of a parabola, the measured curvature
+being $\vcurvUp$ at the small scale and $\vcurvUpBig$ at the large one.
+Downward the response is different, $\vdJdown$ at $s=-0.01$ against
+$\vdJdownBig$ at $s=-0.10$, a ratio of only $\vquadDown$, which signals a
+linear term. This asymmetry is not a defect of the solution but the signature of
+the constraints: $\vboundShare\,\%$ of the control grid points saturate their
+admissible bound, and at those points the Hamiltonian derivative is strictly
+negative, so relaxing the bound costs at first order while pushing further
+against it changes nothing. A constrained optimum should behave exactly this
+way.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_validation.pdf}
+\caption{Numerical validation. (a) Order of the integrator. (b) Exponential
+decay of the infection load when $\Rz<1$, against the rate predicted by
+$-s(F-V)$. (c) Convergence of the forward--backward sweep.}
+\label{fig:validation}
+\end{figure*}
+
+
+
+\section{The stochastic counterpart}\label{sup:stochastic}
+
+One methodological note belongs in an appendix rather than in the body, because
+it changed a reported conclusion. An earlier version of this experiment coupled the
+Poisson counts across policies but not the composition of the transferred
+groups, which was drawn by a routine consuming a state-dependent number of
+variates; the two policies therefore desynchronized at the first transfer event.
+With that partial coupling and a hundred replicates, the comparison against the
+risk-targeted ranking was not resolved. Coupling the compositions as well, by the
+conditional hypergeometric chain in inverse-transform form, and running two
+hundred replicates resolves it, and in the direction the deterministic model
+predicts. The change is one of variance, not of location: the per-policy means
+are unchanged within Monte Carlo error, and only the paired standard deviation
+moves.
+
+
+
+We built a stochastic counterpart in
+which every transition of~\eqref{eq:model} becomes a Poisson channel with the
+same rate --- prescription, end of course, acquisition from either susceptible
+class, progression, clearance, and the transfers --- integrated by tau-leaping
+in whole patients~\cite{gillespie2001}. Transfers are drawn as whole
+circulations of the flow matrix: the balance condition~\eqref{eq:balance} makes
+$\Phi$ a circulation, hence a nonnegative combination of directed cycles, and
+the code produces \vstoCycles{} of them, so that moving patients one full cycle
+at a time conserves each ward's census exactly and no corrective mixing has to
+be added; correcting the census afterwards instead would inject a second,
+unmodelled patient-movement channel and would itself lower $\Rz$ through the
+heterogeneity route of Remark~\ref{rem:dilution}.
+
+Two properties of this construction should be separated, because only one of
+them is exact. Every cycle produced by the decomposition is simple, so no edge
+occurs twice in it; the number of patients sent along edge $(i,j)$ in one leap
+is then a sum of independent Poisson variables of total rate $\phi_{ij}$, and
+summing over the cycles through ward $j$ gives its departures the rate
+$\nu_j\Nb_j$. Every marginal is therefore exactly the one the event system
+prescribes, in variance as well as in mean, which is what distinguishes the
+construction from a heuristic repair. What the cycles do change is the joint
+law: within a firing a ward's arrivals are locked to its departures, so the net
+flux into a ward is slightly under-dispersed relative to independent edge
+channels. Measured over \vdispSteps{} isolated transfer steps from the endemic
+state, the deficit is $\vdispDeficitC\pm\vdispDeficitCSe$\,\% of the variance
+of the net colonized flux, on a channel carrying \vstoFlux{} patient movements
+per day; on the infected flux, whose counts are an order of magnitude smaller,
+the estimate is $\vdispDeficitI\pm\vdispDeficitISe$\,\% and does not resolve. The independent-channel alternative is
+not the better scheme this might suggest: over the same number of steps it
+random-walks ward censuses by \vdispWalk{} patients, which is precisely the
+defect the cycles remove.
+
+That the scheme is a faithful
+discretization is checked in two independent ways. Across \vstoSizes{} hospital
+sizes the gap to the deterministic trajectory falls from
+$\vstoBiasSmall\pm\vstoBiasSmallSe$\,\% at \vstoBedsSmall{} beds to
+$\vstoBiasLarge\pm\vstoBiasLargeSe$\,\% at \vstoBedsLarge, as the
+density-dependent limit requires~\cite{kurtz1970}. Shrinking the population and
+shrinking the leap step both reduce a discretization error, so that sweep alone
+cannot say which of the two effects the residual gap is; refining the step at
+fixed population separates them. Over a factor of
+\vleapDtHigh$/$\vleapDtLow{} in the leap step, at \vleapReps{} replicates per
+step, the gap does not shrink; it grows monotonically, from \vleapBiasHigh\,\% to
+\vleapBiasLow\,\%, a change of \vleapDrift{} percentage points against a standard
+error of \vleapDriftSe{} on that difference, or \vleapDriftSigma$\sigma$. A
+discretization error would vanish as the step is refined, and this moves the
+other way, so what the size sweep leaves at the hospital's own size is
+demographic noise rather than leap error. We report the sign of the drift because
+it is real at this replicate count, and offer no explanation for it.
+
+
+
+\section{Sensitivity, robustness and the attribution of the allocation}\label{sup:robust}
+
+
+The body reports these three checks in one sentence; here they are in full.
+
+
+
+Three checks bound what the comparison establishes.
+
+The first concerns the amplification factor $\sigma$, on which the whole study
+rests. Figure~\ref{fig:robust}(a) traces $\Rz$ and the reach of each
+intervention as $\sigma$ varies. The dependence is close to affine on this network, though as noted after
+Proposition~\ref{prop:floor} affinity of the spectral radius is not implied by
+the proposition: $\Rz$ runs from $\vRzeroSigmaOne$ at
+$\sigma=1$ to $\vRzeroSigmaHigh$ at $\sigma=\vsigmaHigh$, and the stewardship
+floor is flat across the whole range, to \vfloorSpread{}. Three things follow.
+The hospital is not made supercritical by antibiotic exposure: at $\sigma=1$ it
+already sits on the threshold, and $\sigma$ governs how far above it the
+hospital operates rather than whether it is above at all. The claim that
+stewardship cannot cross the threshold is, by the same token, independent of
+$\sigma$, since the floor is. And what $\sigma$ does govern is the reach of
+infection control: at the baseline $\sigma=\vsigma$ maximal infection control
+gives $\Rz=\vRzeroHygiene$, but it ceases to suffice on its own beyond
+$\sigma=\vsigmaHygieneCrit$, so the baseline sits closer to that boundary than
+is comfortable. One caution on how $\sigma$ should be read: it multiplies an
+instantaneous acquisition hazard, whereas the case-control odds ratios usually
+quoted for antibiotic exposure conflate the intensity of exposure with its
+duration, and the two are not interchangeable.
+
+The second concerns the ranking of the four policies, which the headline run
+establishes for one hospital, one horizon, one budget and one index ward. We
+repeated the whole comparison on \vrobustDraws{} randomized hospitals, perturbing
+the transmission and prescribing rates, the amplification factor, the two cost
+weights and the ward of the index case, and keeping only supercritical draws.
+The dynamic optimum was the best of the four in \vrobustWins{} of them. A further \vrobustStalled{} draw was discarded: its forward--backward sweep did not converge even at a raised iteration cap, and an unconverged extremal is not a policy comparison. Its
+margin over the best static policy has median \vrobustMedian\,\% of the avoidable
+burden, interquartile range \vrobustQlow{} to \vrobustQhigh\,\%, and minimum
+\vrobustMin\,\% (Figure~\ref{fig:robust}(b)). The ordering is therefore robust;
+the size of the margin is not, and depends on how much of the burden is
+reachable at the given budget.
+
+The third concerns the attribution of the allocation to the reversed-graph
+structure. In the headline run the index ward is simultaneously the seeded ward,
+the ward of highest isolated reproduction number and the most upstream ward, so
+nothing can be attributed to any of the three. Re-solving the control problem
+with the index case placed in a surgical, a medical and a long-term ward in
+turn leaves the allocation essentially unchanged: the intensive care units take
+between \vseedIcuShareLow\,\% and \vseedIcuShareHigh\,\% of the stewardship
+\emph{intensity} --- the per-patient convention of Section~\ref{sec:units},
+which is the one that answers a question about the shape of the allocation, and
+not the patient-day shares quoted earlier --- and the same ward receives the largest share in \vseedSameTop{} of the
+\vseedRuns{} placements (Figure~\ref{fig:robust}(c)). The allocation is therefore a property of the graph and the
+transmission rates rather than of the seeding, as Remark~\ref{rem:reversed}
+leads one to expect. It does not
+separate \emph{upstream} from \emph{most transmissible}, since here the two
+coincide; a hospital with a highly transmissible downstream ward would be
+needed for that.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_robust.pdf}
+\caption{(a) $\Rz$ and the reach of each intervention against the amplification
+factor $\sigma$; the vertical line is the baseline value. (b) Margin of the
+dynamic optimum over the best static policy across \vrobustDraws{} randomized
+hospitals; the dashed line is the median. (c) Share of stewardship effort by ward category, counted in patient-days,
+when the index case is placed in each category in turn.}
+\label{fig:robust}
+\end{figure*}
+
+
+
+\section{Centrality, and the spectral ranking}\label{sup:centrality}
+
+
+A last observation concerns network centrality. The transfer graph of a single
+hospital is close to complete at ward level, since almost every pair of wards
+exchanges some patients, and in such a graph betweenness centrality carries
+almost no signal: its largest value here is $\vbtwMax$, and it is exactly zero
+for the intensive care and long-term units, which are precisely the wards that
+drive $\Rz$. Centrality notions imported from sparse-network epidemiology are
+therefore the wrong instrument at this scale --- which is not to say they are
+the wrong instrument at every scale: applied to the contact graph of
+individuals and fomites inside a hospital, where the network genuinely is
+sparse, they do isolate superspreaders~\cite{olufadewa2026}. Neither
+observation is new in itself: betweenness is known to be a poor predictor of
+epidemic outcomes relative to spectral measures~\cite{bucur2020}, and the
+left-right Perron ranking used below is the dynamical-importance measure
+of~\cite{restrepo2006}, in the elasticity form standard in
+epidemiology~\cite{chitnis2008}. We record the point because the near-complete
+regime is the one a ward-level hospital graph sits in, and because the
+practical consequence --- rank by spectral sensitivity, not by centrality --- is
+easy to get wrong. The relevant ranking is spectral.
+Let $z$ and $q$ be the right and left Perron vectors of the matrix
+$\mathcal{K}$ of~\eqref{eq:R0}, normalized so that $q^{\!\top}z=1$; since
+$G$ is irreducible, $\Rz$ is a simple eigenvalue and $\Rz$ is differentiable in
+the parameters, with $\partial\Rz=q^{\!\top}(\partial\mathcal{K})z$. Applied to
+$v^0$ at $v^0=0$, where $\partial\mathcal{K}/\partial v^0_i=-\varepsilon$ times
+the $i$-th row block of $\mathcal{K}$, this makes the normalized sensitivities
+sum over the wards to $\varepsilon=\vepsEff$, which follows from
+$\mathcal{K}z=\Rz z$ and which the code reproduces as \velastSum --- and places \velastTopShare\,\% of that total on a single
+intensive care unit. Concentration of the threshold sensitivity, not centrality
+of the graph, is what identifies the wards that matter.
+
+
+%=====================================================================
+
+
+\section{Positioning against the literature}\label{sup:positioning}
+
+
+The body compresses the survey to the citations that carry its argument.
+The fuller picture is this. Compartmental models of nosocomial transmission go
+back to the analysis of methicillin-resistant \textit{Staphylococcus aureus} and
+vancomycin-resistant enterococci in single
+units~\cite{austin1999,cooper1999,webb2005,dagata2009}, long advocated as a
+decision tool for infection control~\cite{bonten2001,grundmann2006,bootsma2006};
+their limitation is structural, since a hospital is not well mixed.
+Transfer-network studies represent wards or hospitals as nodes and patient
+movements as weighted edges~\cite{donker2012}, with the underlying theory of
+epidemics on contact networks and of multi-patch models developed
+in~\cite{keeling2005,arino2003}, and the same reasoning has been carried down to
+contacts among patients, personnel and fomites inside a single
+hospital~\cite{olufadewa2026}. The selective role of antibiotics has been studied
+in population models that make the prescribing rate an explicit
+parameter~\cite{bonhoeffer1997,lipsitch2000,lipsitch2002,smith2005}, and the
+\emph{de novo} emergence route under treatment in~\cite{webb2005,dagata2007}, generally
+without spatial structure, and the burden estimates that motivate the whole
+question are collected in~\cite{murray2022,laxminarayan2013,tacconelli2018}.
+General accounts of the epidemiological theory are given
+in~\cite{anderson1991,hethcote2000,martcheva2015}, the differential-susceptibility
+line in~\cite{hyman2005,bonzi2011}, and the control counterpart
+in~\cite{sharomi2017}, the latter increasingly asked to respect the dynamical
+structure of the model it acts on rather than to override it, as
+in~\cite{guerouah2026}. The next-generation construction used throughout goes
+back to~\cite{diekmann1990} in the form later systematized
+in~\cite{vandendriessche2002}, and the quasi-stationary behaviour that the
+stochastic counterpart exhibits below the threshold is analyzed
+in~\cite{nasell1999}.
+
+\section{Notation, parameters and additional figures}\label{sup:tables}
+
+The transfer kernel of Section~\ref{sec:numerics} is balanced by the
+Sinkhorn--Knopp iteration~\cite{sinkhorn1967}.
+
+Table~\ref{tab:notation} collects the notation and Table~\ref{tab:parameters}
+the baseline parameters. The remaining figures are gathered here:
+Figure~\ref{fig:threshold} is the threshold landscape and the two transfer
+counterfactuals discussed in Appendix~\ref{sup:threshold},
+Figure~\ref{fig:controls} the shape and timing of the optimal effort,
+Figure~\ref{fig:network} the transfer graph together with the isolated
+reproduction numbers, and Figure~\ref{fig:endemic} the five policies applied
+from the endemic equilibrium with the stochastic ensemble of
+Appendix~\ref{sup:stochastic}.
+
+
+\begin{table}[!t]
+\centering
+\caption{Notation. Ward index $i$ runs from $1$ to $n$; a superscript $0$
+denotes a value at the disease-free equilibrium and a star an optimal value.}
+\label{tab:notation}
+\footnotesize
+\begin{tabular}{@{}ll@{}}
+\toprule
+Symbol & Meaning \\
+\midrule
+$S_i,A_i$ & susceptible, unexposed and antibiotic-exposed \\
+$C_i,I_i$ & colonized, infected \\
+$\Nb_i$ & ward capacity, $S_i+A_i+C_i+I_i=\Nb_i$ \\
+$\sigma$ & amplification of acquisition \\
+$\theta_i,\eta$ & prescription rate, end of a course \\
+$\mu_i,\delta_I$ & discharge rate, infection mortality \\
+$\alpha_C,\gamma_C,\gamma_I$ & progression, decolonization, cure \\
+$\beta^C_i,\beta^I_i$ & transmission from $C_i$, from $I_i$ \\
+$\phi_{ij},g_{ij},\nu_i$ & transfer flow, rate, outflow \\
+$u_i,v_i$ & stewardship, infection-control effort \\
+$\varepsilon$ & efficacy of infection control \\
+$w_C,w_I$ & burden weights \\
+$b^u_i,b^v_i$ & effort weights \\
+$\Psi$ & vector field of the state equation \\
+$\Theta_i$ & effective susceptible pool at the DFE \\
+$D_a,D_b$ & $\operatorname{diag}(a_i)$, $\operatorname{diag}(b_i)$ \\
+$\ell^S,\ell^A,\ell^C,\ell^I$ & costates \\
+$\Pi_i$ & marginal value of the force of infection \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+
+\begin{table*}[!t]
+\centering
+\caption{Baseline parameters. Ward-level values are ranges over the twenty
+wards; the table is generated by \texttt{code/run\_all.py}.}
+\label{tab:parameters}
+\input{results/table_parameters}
+\end{table*}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_threshold.pdf}
+\caption{(a) $\Rz$ as a function of uniform stewardship and uniform infection
+control; the highlighted contour is $\Rz=1$. (b) Stewardship alone, against the
+floor $\Rz^{\infty}$ of Proposition~\ref{prop:floor}; the vertical line is the
+admissible cap. The floor lies above one by only \vfloorMargin\,\% of itself,
+so the two horizontal lines nearly coincide. (c) Endemic prevalence after $4000$ days as a function of
+$\Rz$, continued from a light seed and from a heavily colonized hospital: the
+branches coincide, so the bifurcation is supercritical and no hysteresis
+occurs. (d) $\Rz$ against transfer intensity, under two counterfactuals: scaling the
+transfers alone, which also lengthens ward stays, and scaling them while holding
+each ward's length of stay fixed. The dashed line is a hospital of identical
+wards, on which $\Rz$ is invariant.}
+\label{fig:threshold}
+\end{figure*}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_controls.pdf}
+\caption{Optimal stewardship (a, b) and infection-control (c, d) effort. Left:
+ward-by-time heat maps, wards grouped by category (colour bars on the left
+margin); the colour scale spans the whole admissible range, $[0,u_i^{\max}]$ and
+$[0,1]$, and the near-white rows show how concentrated the solution is. Right: category averages of the same fraction, diluted by the wards receiving
+no effort; these are per-patient intensities, not the patient-day shares quoted
+in the body.}
+\label{fig:controls}
+\end{figure*}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_network.pdf}
+\caption{(a) The ward transfer network; node area is proportional to capacity,
+colour encodes ward category, and only the heaviest fifth of the flows is drawn.
+(b) Reproduction number of each ward in isolation, sorted; the dotted line is
+the network value $\Rz=\vRzero$.}
+\label{fig:network}
+\end{figure*}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_endemic.pdf}
+\caption{(a) The five policies applied from the endemic equilibrium rather than
+from a light seed, as point prevalence. (b) Infected days per 1000
+patient-days over \vstoReps{} paired stochastic
+replicates per policy, started from the same state with the same open-loop
+controls and coupled by common random numbers; diamonds mark the deterministic
+value, which lies above the stochastic median of every policy, though a few
+replicates of each exceed it.}
+\label{fig:endemic}
+\end{figure*}
+
+%=====================================================================
+\section*{Reproducibility}
+%=====================================================================
+
+Every figure and number in this paper, appendices included, is generated by
+\texttt{python3 code/run\_all.py}, which writes the figures, the tables and the
+file holding the values quoted in the text; no number is typed by hand. The code
+depends only on NumPy, SciPy and Matplotlib, fixes all random seeds and the
+figure timestamp, and reproduces the results exactly on re-execution, the figure
+files being bit-identical between runs. A second script checks every
+bibliographic entry against the publisher record. The repository is available
+from the author on request during review and will be released publicly with an
+archived snapshot carrying a DOI upon acceptance.
+
+%=====================================================================
+\section*{Declarations}
+%=====================================================================
+
+\textbf{Author contributions (CRediT).} Y.Y.Y.: conceptualization, methodology,
+formal analysis, software, validation, visualization, writing --- original draft,
+review and editing. \textbf{Competing interests.} None declared.
+\textbf{Funding.} No specific grant from any funding agency.
+\textbf{Data and code availability.} The study uses no patient data; the hospital
+network is synthetic and generated by the accompanying code, released under the
+MIT licence and deposited as described under Reproducibility. \textbf{Use of artificial intelligence.} The author
+used a large language model as an assistant for exploratory derivations, for
+writing and refactoring the analysis code, and for drafting and reviewing the
+text; no artificial intelligence system is an author. Every mathematical
+statement was checked by the author, every numerical result is produced by the
+accompanying code, and every bibliographic entry was verified against the
+publisher record. The author takes full responsibility for the content. \textbf{Acknowledgments.} The author thanks the Laboratoire de Math\'{e}matiques et Applications of Universit\'{e} Assane Seck de Ziguinchor for its support.
+
+%=====================================================================
+{\footnotesize\setlength{\biblabelsep}{3pt}\setlength{\bibitemsep}{0pt plus 0.3ex}\printbibliography}
+
+\end{document}
